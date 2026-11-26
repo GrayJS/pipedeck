@@ -1,0 +1,19 @@
+services:
+  pipedeck:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pipedeck:local
+    container_name: pipedeck
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      - pipedeck_data:/app/data
+
+volumes:
+  pipedeck_data:

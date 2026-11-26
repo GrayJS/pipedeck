@@ -1,0 +1,274 @@
+import { getConfig } from "@/lib/config";
+import { decryptSecret, loadConfigEncryptionKey, loadFileSecretKey } from "@/lib/crypto";
+import { getDb } from "@/lib/db";
+import { GitLabApiError, GitLabClient } from "@/lib/gitlab/client";
+import { logger } from "@/lib/logger";
+import { publishRealtimeEvent } from "@/lib/realtime/events";
+
+const ACTIVE_STATUSES = new Set([
+  "created",
+  "waiting_for_resource",
+  "preparing",
+  "pending",
+  "running",
+  "manual",
+]);
+
+function resolveStoredToken(): string | null {
+  const fileSecret = loadFileSecretKey();
+  if (fileSecret) return fileSecret;
+
+  const db = getDb();
+  const row = db
+    .prepare("SELECT encrypted_secret_key FROM monitoring_settings WHERE id = 1")
+    .get() as { encrypted_secret_key: string | null } | undefined;
+
+  if (!row?.encrypted_secret_key) return null;
+  const key = loadConfigEncryptionKey();
+  if (!key) return null;
+  return decryptSecret(row.encrypted_secret_key, key);
+}
+
+export async function syncProjectIncremental(
+  client: GitLabClient,
+  instanceId: string,
+  projectId: number,
+): Promise<{ updatedCount: number }> {
+  const db = getDb();
+  const state = db
+    .prepare("SELECT checkpoint_at FROM sync_state WHERE instance_id = ? AND project_id = ?")
+    .get(instanceId, projectId) as { checkpoint_at: string | null } | undefined;
+
+  const nowMs = Date.now();
+  const windowEnd = new Date(nowMs - 30_000).toISOString();
+  const isBaseline = !state?.checkpoint_at;
+
+  const pipelines = isBaseline
+    ? await client.listProjectPipelines(projectId, { perPage: 10, maxPages: 1 })
+    : await client.listProjectPipelines(projectId, {
+        updatedAfter: new Date(Date.parse(state.checkpoint_at!) - 120_000).toISOString(),
+        updatedBefore: windowEnd,
+        perPage: 50,
+        maxPages: 10,
+      });
+
+  let updatedCount = 0;
+  const nowIso = new Date().toISOString();
+  const activePipelineIds: number[] = [];
+
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const p of pipelines) {
+      const existing = db
+        .prepare(
+          "SELECT status, updated_at FROM pipelines WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?",
+        )
+        .get(instanceId, projectId, p.id) as { status: string; updated_at: string } | undefined;
+
+      const isOlder = existing && Date.parse(p.updated_at) < Date.parse(existing.updated_at);
+      if (isOlder) continue;
+
+      updatedCount += 1;
+      db.prepare(
+        `INSERT INTO pipelines (
+           instance_id, project_id, pipeline_id, ref, sha, source, status,
+           duration_seconds, web_url, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+           ref = excluded.ref,
+           sha = excluded.sha,
+           source = COALESCE(excluded.source, pipelines.source),
+           status = excluded.status,
+           duration_seconds = COALESCE(excluded.duration_seconds, pipelines.duration_seconds),
+           web_url = COALESCE(excluded.web_url, pipelines.web_url),
+           updated_at = excluded.updated_at`,
+      ).run(
+        instanceId,
+        projectId,
+        p.id,
+        p.ref,
+        p.sha,
+        p.source ?? null,
+        p.status,
+        typeof p.duration === "number" ? Math.round(p.duration) : null,
+        p.web_url ?? null,
+        p.created_at,
+        p.updated_at,
+      );
+
+      // Write notification only for non-baseline real-time status transitions
+      if (!isBaseline && (!existing || existing.status !== p.status)) {
+        const eventKey = `pipeline:${projectId}:${p.id}:${p.status}`;
+        db.prepare(
+          `INSERT OR IGNORE INTO notification_events (
+             event_key, project_id, pipeline_id, status, observed_at
+           ) VALUES (?, ?, ?, ?, ?)`,
+        ).run(eventKey, projectId, p.id, p.status, nowIso);
+      }
+
+      if (ACTIVE_STATUSES.has(p.status) || p.id === pipelines[0]?.id) {
+        if (!activePipelineIds.includes(p.id)) {
+          activePipelineIds.push(p.id);
+        }
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO sync_state (instance_id, project_id, checkpoint_at, last_sync_at, last_error_kind, last_error_message)
+       VALUES (?, ?, ?, ?, NULL, NULL)
+       ON CONFLICT(instance_id, project_id) DO UPDATE SET
+         checkpoint_at = excluded.checkpoint_at,
+         last_sync_at = excluded.last_sync_at,
+         last_error_kind = NULL,
+         last_error_message = NULL`,
+    ).run(instanceId, projectId, windowEnd, nowIso);
+
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  // Fetch jobs for active/manual pipelines so overview stage progress stays fresh
+  for (const pipelineId of activePipelineIds.slice(0, 3)) {
+    const jobs = await client.listPipelineJobs(projectId, pipelineId);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const j of jobs) {
+        const statusAt = j.finished_at ?? j.started_at ?? j.created_at ?? nowIso;
+        db.prepare(
+          `INSERT INTO jobs (
+             instance_id, project_id, job_id, pipeline_id, name, stage, status,
+             duration_seconds, status_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(instance_id, project_id, job_id) DO UPDATE SET
+             status = excluded.status,
+             duration_seconds = COALESCE(excluded.duration_seconds, jobs.duration_seconds),
+             status_at = excluded.status_at,
+             updated_at = excluded.updated_at`,
+        ).run(
+          instanceId,
+          projectId,
+          j.id,
+          pipelineId,
+          j.name,
+          j.stage,
+          j.status,
+          typeof j.duration === "number" ? Math.round(j.duration) : null,
+          statusAt,
+          nowIso,
+        );
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  if (updatedCount > 0) {
+    publishRealtimeEvent({ type: "pipeline.updated", projectId });
+  }
+
+  return { updatedCount };
+}
+
+export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise<{
+  runId: number;
+  projectsChecked: number;
+  pipelinesUpdated: number;
+  status: "completed" | "skipped" | "failed";
+}> {
+  const config = getConfig();
+  const token = resolveStoredToken();
+  const db = getDb();
+  const startedAt = new Date().toISOString();
+
+  if (!token) {
+    return { runId: 0, projectsChecked: 0, pipelinesUpdated: 0, status: "skipped" };
+  }
+
+  const insertRun = db
+    .prepare("INSERT INTO sync_runs (trigger_type, status, started_at) VALUES (?, 'running', ?)")
+    .run(triggerType, startedAt);
+  const runId = Number(insertRun.lastInsertRowid);
+
+  const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+  const activeProjects = db
+    .prepare("SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'")
+    .all(instanceId) as Array<{ project_id: number }>;
+
+  const client = new GitLabClient({
+    baseUrl: config.GITLAB_BASE_URL,
+    token,
+    maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+  });
+
+  let projectsChecked = 0;
+  let pipelinesUpdated = 0;
+  let lastErrorKind: string | null = null;
+
+  for (const proj of activeProjects) {
+    try {
+      const { updatedCount } = await syncProjectIncremental(client, instanceId, proj.project_id);
+      projectsChecked += 1;
+      pipelinesUpdated += updatedCount;
+    } catch (err) {
+      const kind = err instanceof GitLabApiError ? err.kind : "network_error";
+      const message = err instanceof Error ? err.message : "Sync failed";
+      lastErrorKind = kind;
+      db.prepare(
+        `INSERT INTO sync_state (instance_id, project_id, last_sync_at, last_error_kind, last_error_message)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(instance_id, project_id) DO UPDATE SET
+           last_sync_at = excluded.last_sync_at,
+           last_error_kind = excluded.last_error_kind,
+           last_error_message = excluded.last_error_message`,
+      ).run(instanceId, proj.project_id, new Date().toISOString(), kind, message);
+
+      logger.warn({ projectId: proj.project_id, kind }, "Incremental project sync failed");
+      if (kind === "invalid_credentials" || kind === "rate_limited") {
+        break;
+      }
+    }
+  }
+
+  const finalStatus = lastErrorKind ? "failed" : "completed";
+  db.prepare(
+    `UPDATE sync_runs
+     SET status = ?, projects_checked = ?, pipelines_updated = ?, error_kind = ?, finished_at = ?
+     WHERE id = ?`,
+  ).run(
+    finalStatus,
+    projectsChecked,
+    pipelinesUpdated,
+    lastErrorKind,
+    new Date().toISOString(),
+    runId,
+  );
+
+  publishRealtimeEvent({ type: "sync.status", status: finalStatus });
+  return { runId, projectsChecked, pipelinesUpdated, status: finalStatus };
+}
+
+export function getSyncOverview() {
+  const db = getDb();
+  const recentRuns = db
+    .prepare(
+      `SELECT id, trigger_type, status, projects_checked, pipelines_updated, error_kind, started_at, finished_at
+       FROM sync_runs ORDER BY id DESC LIMIT 10`,
+    )
+    .all();
+
+  const webhookCoverage = db
+    .prepare(
+      `SELECT id, target_type, target_gitlab_id, enabled, last_pipeline_event_at, last_job_event_at
+       FROM webhook_sources ORDER BY created_at DESC`,
+    )
+    .all();
+
+  return {
+    recentRuns,
+    webhookCoverage,
+  };
+}

@@ -1,0 +1,63 @@
+import os from "node:os";
+import path from "node:path";
+import { z } from "zod";
+
+const envSchema = z.object({
+  DEMO_MODE: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+  GITLAB_BASE_URL: z.string().url().default("https://gitlab.example.com"),
+  GITLAB_SECRET_KEY_FILE: z.string().optional(),
+  DASHBOARD_CONFIG_KEY_FILE: z.string().optional(),
+  DASHBOARD_SETTINGS_ADMIN_IDS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+    ),
+  DASHBOARD_ORIGIN: z.string().url().default("http://127.0.0.1:3000"),
+  GITLAB_WEBHOOK_PUBLIC_ORIGIN: z.string().url().optional(),
+  GITLAB_REQUEST_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
+  GITLAB_REQUESTS_PER_MINUTE: z.coerce.number().int().min(10).max(2000).default(240),
+  GITLAB_POLL_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
+  GITLAB_RECONCILE_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  GITLAB_JOB_TRACE_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+  DASHBOARD_TIME_ZONE: z.string().default("UTC"),
+  DEFAULT_LOCALE: z.enum(["zh-CN", "en"]).default("zh-CN"),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  DATA_DIR: z
+    .string()
+    .optional()
+    .transform((v) => v || path.join(os.homedir(), ".pipedeck", "data")),
+});
+
+export type AppConfig = z.infer<typeof envSchema> & {
+  dbPath: string;
+};
+
+let cachedConfig: AppConfig | null = null;
+
+export function getConfig(): AppConfig {
+  if (cachedConfig) return cachedConfig;
+  const parsed = envSchema.parse(process.env);
+  const resolvedDataDir = path.resolve(parsed.DATA_DIR);
+  cachedConfig = {
+    ...parsed,
+    DATA_DIR: resolvedDataDir,
+    dbPath: path.join(resolvedDataDir, "pipedeck.db"),
+  };
+  return cachedConfig;
+}
+
+export function resetConfigCacheForTest(): void {
+  cachedConfig = null;
+}

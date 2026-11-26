@@ -1,0 +1,150 @@
+<p align="center">
+  <img src="public/logo.svg" alt="PipeDeck Logo" width="72" height="72" />
+</p>
+
+<h1 align="center">PipeDeck</h1>
+
+<p align="center">
+  <strong>轻量、可自托管的 GitLab 多项目 CI/CD 统一监控面板，专为 GitLab Free 与自建团队打造。</strong>
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> | 简体中文
+</p>
+
+---
+
+## 为什么做 PipeDeck？
+
+GitLab Free 和自建社区版（CE）不提供跨项目的 CI/CD 统一运维看板。团队同时维护 5 到 50+ 个仓库时，排查哪条流水线失败、哪个阶段卡住、哪个手动发布在等待审批，往往要在几十个浏览器标签页之间反复切换。
+
+**PipeDeck** 用单个轻量容器解决这个痛点：
+
+- **团队一次部署，全员共享监控** — 管理员通过 Docker Compose 部署一次并配置只读的 `read_api` Token，全团队即可在一个看板上实时掌握所有 Group 和 Project 的流水线状态。
+- **Webhook 实时推送 + 增量轮询兜底** — 结合 GitLab Webhook、后台增量同步和 SSE 实时推送，既保证状态即时刷新，又避免刷爆 GitLab API 限流。
+- **零外部数据库依赖** — 基于 Node.js 24 原生内置 `node:sqlite`（WAL 模式 + 版本化 SQL 迁移），无需额外部署 PostgreSQL/Redis，也没有 `node-gyp` 原生编译烦恼。
+- **中英文双语 & 深浅双主题** — 默认简体中文（`zh-CN`），支持一键切换英文（`en`）与精心设计的深色/浅色主题。
+
+---
+
+## 核心功能
+
+| 页面 | 功能说明 |
+| --- | --- |
+| **总览 (`/`)** | 跨项目流水线矩阵，包含优先关注卡片（失败 / 运行中 / 待手动触发）、内联阶段进度条、搜索、分组与状态筛选、置顶/隐藏偏好以及 GitLab 仓库直链。 |
+| **历史 (`/history`)** | 按项目筛选历史流水线（分支、状态、触发来源、时间范围），展示耗时与提交信息。 |
+| **流水线详情 (`/detail`)** | 按 Stage 展示所有 Job 状态，内置脱敏实时 Job 日志查看器（自动剥离 ANSI 控制符并掩码敏感凭据 `[MASKED]`），支持重试 / 取消 / 手动触发的二次确认操作。 |
+| **操作台 (`/operations`)** | 安全的流水线触发与操作控制台：变量校验、2 分钟一次性预览令牌、幂等执行以及完整审计日志（变量值永不落库）。 |
+| **指标统计 (`/metrics`)** | 7 天 / 30 天流水线执行量、成功率、P50/P95 耗时及状态分布可视化图表。 |
+| **通知中心 (`/notifications`)** | 失败、恢复、手动卡点等实时事件提醒，顶部铃铛弹窗未读计数与多维度筛选。 |
+| **监控配置 (`/monitoring`)** | 管理员配置 GitLab 凭据（AES-256-GCM 静态加密）、混合配置 Group / Project 监控范围并一键测试连通性。 |
+
+---
+
+## 10 秒快速体验（Demo 模式）
+
+无需准备 GitLab Token，直接用内置示例数据体验完整界面。
+
+**环境要求：** Node.js `>= 24.0.0`、`pnpm`（可执行 `corepack enable` 启用）。
+
+```bash
+git clone https://github.com/GrayJS/pipedeck.git
+cd pipedeck
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+打开 [http://127.0.0.1:3000](http://127.0.0.1:3000) 即可预览。
+
+> **提示：** `.env.example` 默认开启 `DEMO_MODE=true`，开箱即可体验所有页面。
+
+---
+
+## 接入真实 GitLab 实例
+
+1. 在 GitLab 中创建一个拥有 **`read_api`** 权限的 Personal Access Token 或 Group Access Token。
+2. 生成本地主密钥文件（用于静态加密存储在 SQLite 中的凭据）：
+   ```bash
+   openssl rand -hex 32 > ./config.key
+   ```
+3. 修改 `.env`：
+   ```env
+   DEMO_MODE=false
+   GITLAB_BASE_URL=https://gitlab.com
+   DASHBOARD_CONFIG_KEY_FILE=/absolute/path/to/config.key
+   DASHBOARD_ORIGIN=http://127.0.0.1:3000
+   GITLAB_JOB_TRACE_ENABLED=true
+   ```
+4. 构建并以生产模式启动：
+   ```bash
+   pnpm build
+   pnpm start
+   ```
+5. 访问 `/monitoring`，填入 `read_api` Token，添加要监控的 Group 或 Project（例如 `my-group` 或 `my-org/my-repo`），点击**测试连接**并**保存**。
+
+---
+
+## Docker Compose 部署（推荐团队使用）
+
+```bash
+cp .env.example .env
+# 编辑 .env：将 DEMO_MODE 设为 false，配置 GITLAB_BASE_URL、DASHBOARD_ORIGIN、
+# DASHBOARD_SETTINGS_ADMIN_IDS，并挂载加密密钥文件。
+docker compose up -d --build
+```
+
+内置 `/healthz`（存活探针）和 `/readyz`（数据库就绪探针），可直接接入反向代理或容器编排健康检查。
+
+---
+
+## 常用环境变量
+
+| 变量名 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DEMO_MODE` | `false`（`.env.example` 为 `true`） | 开启后使用内置示例数据，不请求真实 GitLab。 |
+| `GITLAB_BASE_URL` | `https://gitlab.example.com` | GitLab 实例地址（非本地回环地址强制要求 HTTPS）。 |
+| `GITLAB_SECRET_KEY_FILE` | *(未设置)* | 可选：通过文件（如 Docker Secret）注入 `read_api` Token。 |
+| `DASHBOARD_CONFIG_KEY_FILE` | *(未设置)* | 用于 AES-256-GCM 加密 UI 输入的凭据与 Webhook 密钥的主密钥文件路径。 |
+| `DASHBOARD_ORIGIN` | `http://127.0.0.1:3000` | 对外访问地址（用于 CSRF 与 OAuth 校验）。 |
+| `DASHBOARD_SETTINGS_ADMIN_IDS` | *(空)* | 逗号分隔的管理员 ID（GitLab OAuth 或反向代理注入）。部署到非本地公网域名时必须配置。 |
+| `GITLAB_JOB_TRACE_ENABLED` | `false` | 是否允许从 GitLab 实时拉取并脱敏展示 Job 日志。 |
+| `GITLAB_POLL_SECONDS` | `30` | 后台增量轮询间隔（秒）。 |
+| `DEFAULT_LOCALE` | `zh-CN` | 默认界面语言（`zh-CN` 或 `en`）。 |
+| `DATA_DIR` | `~/.pipedeck/data`（Docker 内为 `/app/data`） | SQLite 数据库存储目录。 |
+
+完整配置项请参考 [`.env.example`](./.env.example)。
+
+---
+
+## 安全设计
+
+- **只读与写入权限分离** — 公共监控同步仅需 `read_api` 只读令牌；触发、重试、取消等写操作与个人鉴权、二次预览确认令牌和审计日志隔离。
+- **凭据静态加密** — 通过 UI 配置的 Token 与 Webhook 密钥使用 AES-256-GCM 加密后存储，永不回显给浏览器，也不输出到日志。
+- **日志实时脱敏** — 拉取 Job Trace 时自动剥离 ANSI 控制符，并对常见 Token、私钥、Authorization 头做 `[MASKED]` 掩码处理，且限制最大 5 MiB。
+- **公网默认拒绝管理访问** — 部署到非回环公网域名时，若未配置 `DASHBOARD_SETTINGS_ADMIN_IDS`，`/monitoring` 管理接口默认 fail-closed 拒绝访问。
+- **出站请求防护** — 访问 GitLab API 强制超时、并发限制、限流退避与 `redirect: "error"`，防止 SSRF 与令牌泄露。
+
+---
+
+## 本地开发命令
+
+```bash
+pnpm format:check   # Prettier 格式检查
+pnpm lint           # ESLint 检查
+pnpm typecheck      # TypeScript 类型检查
+pnpm test           # 运行 Vitest 测试套件
+pnpm build          # 生产构建
+```
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。
+
+---
+
+## 商标声明
+
+PipeDeck 是一个独立的开源项目，与 GitLab Inc. **没有任何关联、背书或赞助关系**。GitLab 是 GitLab Inc. 的注册商标。
