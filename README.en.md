@@ -1,0 +1,150 @@
+<p align="center">
+  <img src="public/logo.svg" alt="PipeDeck Logo" width="72" height="72" />
+</p>
+
+<h1 align="center">PipeDeck</h1>
+
+<p align="center">
+  <strong>Lightweight, self-hosted multi-project CI/CD dashboard for GitLab Free &amp; Self-Managed teams.</strong>
+</p>
+
+<p align="center">
+  <a href="./README.md">简体中文</a> | English
+</p>
+
+---
+
+## Why PipeDeck?
+
+GitLab Free and Self-Managed CE do not include a unified cross-project CI/CD Operations Dashboard. Teams managing 5 to 50+ repositories end up switching between dozens of browser tabs just to see which pipelines failed, which stages are stuck, or which manual deployments are waiting for approval.
+
+**PipeDeck** solves this with a single, lightweight container:
+
+- **Deploy once for the whole team** — An admin deploys PipeDeck via Docker Compose and connects a single read-only GitLab `read_api` token for shared team-wide visibility across groups and projects.
+- **Built for real-world ops** — Combines GitLab Webhooks (instant updates) with incremental background polling and Server-Sent Events (SSE) so the dashboard stays live without hammering your GitLab instance.
+- **Zero native DB dependencies** — Powered by Node.js 24's built-in `node:sqlite` (WAL mode + versioned SQL migrations). No external Postgres/Redis required, no `node-gyp` build headaches.
+- **Bilingual & Dual-Theme** — Ships with Simplified Chinese (`zh-CN`) and English (`en`) UI, plus carefully crafted **Dark** and **Light** themes.
+
+---
+
+## Features
+
+| View | What it does |
+| --- | --- |
+| **Overview (`/`)** | Cross-project pipeline matrix with Priority Attention cards (failed / running / manual), inline stage steppers, search, group & status filters, pin/hide preferences, and direct GitLab links. |
+| **History (`/history`)** | Filterable pipeline history per project (branch, status, trigger source, time range) with duration and commit metadata. |
+| **Pipeline Detail (`/detail`)** | Stage-by-stage job breakdown, inline sanitized Job Trace viewer (ANSI stripped + automatic secret masking `[MASKED]`), and 2-step preview & confirm controls for retry / cancel / manual play. |
+| **Operations (`/operations`)** | Safe pipeline trigger & action console with variable validation, 2-minute one-time preview tokens, idempotent execution, and full audit log (variable values are never persisted). |
+| **Metrics (`/metrics`)** | 7-day / 30-day pipeline volume, success rate, P50/P95 duration, and status breakdown charts. |
+| **Notifications (`/notifications`)** | Real-time failure, recovery, and manual-gate alerts with unread badge popover and filters. |
+| **Monitoring (`/monitoring`)** | Admin console to manage GitLab credentials (AES-256-GCM encrypted at rest) and mixed group/project monitoring targets with connectivity tests. |
+
+---
+
+## 10-Second Quickstart (Demo Mode)
+
+Try PipeDeck locally with realistic sample data — no GitLab token required.
+
+**Prerequisites:** Node.js `>= 24.0.0` and `pnpm` (`corepack enable`).
+
+```bash
+git clone https://github.com/GrayJS/pipedeck.git
+cd pipedeck
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
+
+> **Note:** `.env.example` sets `DEMO_MODE=true` by default so you can explore every page immediately.
+
+---
+
+## Connecting Your GitLab Instance
+
+1. Create a GitLab Personal Access Token or Group Access Token with **`read_api`** scope.
+2. Generate a local encryption key file for storing credentials at rest:
+   ```bash
+   openssl rand -hex 32 > ./config.key
+   ```
+3. Update `.env`:
+   ```env
+   DEMO_MODE=false
+   GITLAB_BASE_URL=https://gitlab.com
+   DASHBOARD_CONFIG_KEY_FILE=/absolute/path/to/config.key
+   DASHBOARD_ORIGIN=http://127.0.0.1:3000
+   GITLAB_JOB_TRACE_ENABLED=true
+   ```
+4. Build and start in production mode:
+   ```bash
+   pnpm build
+   pnpm start
+   ```
+5. Open `/monitoring`, enter your `read_api` token, add your GitLab groups or projects (e.g. `my-group` or `my-org/my-repo`), click **Test Connection**, and **Save**.
+
+---
+
+## Docker Compose Deployment (Recommended for Teams)
+
+```bash
+cp .env.example .env
+# Edit .env: set DEMO_MODE=false, GITLAB_BASE_URL, DASHBOARD_ORIGIN,
+# DASHBOARD_SETTINGS_ADMIN_IDS, and mount your encryption key file.
+docker compose up -d --build
+```
+
+Health endpoints are available at `/healthz` (liveness) and `/readyz` (DB readiness) for container orchestrators and reverse proxies.
+
+---
+
+## Key Environment Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DEMO_MODE` | `false` (`true` in `.env.example`) | Run with built-in sample data instead of calling GitLab. |
+| `GITLAB_BASE_URL` | `https://gitlab.example.com` | Base URL of your GitLab instance (HTTPS required outside loopback). |
+| `GITLAB_SECRET_KEY_FILE` | *(unset)* | Optional file path (e.g. Docker Secret) containing the `read_api` token. |
+| `DASHBOARD_CONFIG_KEY_FILE` | *(unset)* | File path for the AES-256-GCM master key used to encrypt UI-entered secrets. |
+| `DASHBOARD_ORIGIN` | `http://127.0.0.1:3000` | Public origin serving PipeDeck (used for CSRF & OAuth verification). |
+| `DASHBOARD_SETTINGS_ADMIN_IDS` | *(empty)* | Comma-separated admin user IDs (GitLab OAuth or reverse-proxy header). Required on non-loopback production domains. |
+| `GITLAB_JOB_TRACE_ENABLED` | `false` | Enable live, sanitized Job Trace fetching from GitLab. |
+| `GITLAB_POLL_SECONDS` | `30` | Background incremental sync interval in seconds. |
+| `DEFAULT_LOCALE` | `zh-CN` | Default UI language (`zh-CN` or `en`). |
+| `DATA_DIR` | `~/.pipedeck/data` (`/app/data` in Docker) | Directory for SQLite database storage. |
+
+See [`.env.example`](./.env.example) for the complete list of options.
+
+---
+
+## Security Design
+
+- **Read-only monitoring token** — Shared dashboard sync only requires `read_api`. Pipeline write actions are isolated behind per-user authentication, 2-step preview/confirm tokens, and an audit trail.
+- **Encrypted at rest** — Tokens and webhook secrets entered in the UI are encrypted with AES-256-GCM before being written to SQLite and are never returned to the browser or logged.
+- **Sanitized job traces** — ANSI escape codes are stripped and common credential patterns (tokens, private keys, auth headers) are masked as `[MASKED]` with a 5 MiB cap.
+- **Fail-closed admin access** — On non-loopback production origins, `/monitoring` rejects requests unless `DASHBOARD_SETTINGS_ADMIN_IDS` is explicitly configured and matched.
+- **Strict outbound requests** — GitLab API requests enforce timeouts, concurrency limits, rate-limit backoff, and `redirect: "error"` to prevent SSRF / token leakage.
+
+---
+
+## Development
+
+```bash
+pnpm format:check   # Prettier formatting check
+pnpm lint           # ESLint
+pnpm typecheck      # TypeScript strict check
+pnpm test           # Vitest suite
+pnpm build          # Production Next.js build
+```
+
+---
+
+## License
+
+MIT License — see [LICENSE](./LICENSE).
+
+---
+
+## Trademark Disclaimer
+
+PipeDeck is an independent open-source project and is **not** affiliated with, endorsed by, or sponsored by GitLab Inc. GitLab is a registered trademark of GitLab Inc.
