@@ -9,8 +9,25 @@
 </p>
 
 <p align="center">
-  简体中文 | <a href="./README.en.md">English</a>
+  <a href="https://github.com/GrayJS/pipedeck/releases"><img src="https://img.shields.io/github/v/release/GrayJS/pipedeck?display_name=tag&amp;color=3b82f6" alt="Release Version" /></a>
+  <a href="https://grayjs.github.io/pipedeck/"><img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-22c55e" alt="Live Demo" /></a>
+  <a href="https://github.com/GrayJS/pipedeck/actions/workflows/ci.yml"><img src="https://github.com/GrayJS/pipedeck/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933" alt="Node.js >= 24" />
 </p>
+
+<p align="center">
+  简体中文 | <a href="./README.en.md">English</a> · <a href="https://grayjs.github.io/pipedeck/"><strong>在线体验 Demo ↗</strong></a>
+</p>
+
+---
+
+## 在线体验（Live Demo）
+
+无需部署，点击即可直接体验全部 7 个页面与深浅双主题交互：
+
+- **在线 Demo**：[https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/)（由 GitHub Pages 托管的静态交互演示版，含示例数据）
+- **版本发布**：[GitHub Releases (`v0.1.0`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 

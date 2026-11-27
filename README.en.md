@@ -9,8 +9,25 @@
 </p>
 
 <p align="center">
-  <a href="./README.md">简体中文</a> | English
+  <a href="https://github.com/GrayJS/pipedeck/releases"><img src="https://img.shields.io/github/v/release/GrayJS/pipedeck?display_name=tag&amp;color=3b82f6" alt="Release Version" /></a>
+  <a href="https://grayjs.github.io/pipedeck/"><img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-22c55e" alt="Live Demo" /></a>
+  <a href="https://github.com/GrayJS/pipedeck/actions/workflows/ci.yml"><img src="https://github.com/GrayJS/pipedeck/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933" alt="Node.js >= 24" />
 </p>
+
+<p align="center">
+  <a href="./README.md">简体中文</a> | English · <a href="https://grayjs.github.io/pipedeck/"><strong>Try Live Demo ↗</strong></a>
+</p>
+
+---
+
+## Live Demo
+
+Explore all 7 views and the dual Dark/Light themes right in your browser — no installation required:
+
+- **Online Demo**: [https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/) (interactive static demo hosted on GitHub Pages with sample data)
+- **Releases**: [GitHub Releases (`v0.1.0`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 

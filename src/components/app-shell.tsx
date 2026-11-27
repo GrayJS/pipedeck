@@ -28,9 +28,16 @@ interface AppShellProps {
   instanceHost: string;
   demoMode: boolean;
   initialTheme: "dark" | "light";
+  appVersion: string;
 }
 
-export function AppShell({ children, instanceHost, demoMode, initialTheme }: AppShellProps) {
+export function AppShell({
+  children,
+  instanceHost,
+  demoMode,
+  initialTheme,
+  appVersion,
+}: AppShellProps) {
   const t = useTranslations();
   const locale = useLocale();
   const pathname = usePathname();
@@ -184,6 +191,22 @@ export function AppShell({ children, instanceHost, demoMode, initialTheme }: App
               </span>
             </div>
             <div className="mono mt-1 truncate text-[12.5px] font-semibold">{instanceHost}</div>
+          </div>
+          <div
+            className="mt-2.5 flex items-center justify-between px-1 text-[11.5px]"
+            style={{ color: "var(--text-3)" }}
+          >
+            <span>{t("app.name")}</span>
+            <span
+              className="mono rounded px-1.5 py-0.5 text-[11px] font-medium"
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                color: "var(--text-2)",
+              }}
+            >
+              {appVersion}
+            </span>
           </div>
         </div>
       </>
