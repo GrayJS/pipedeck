@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     ".playwright-cli/**",
     "out/**",
+    "demo-dist/**",
+    "private-docs/**",
     "build/**",
     "next-env.d.ts",
     "docs/**",

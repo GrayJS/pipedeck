@@ -1,9 +1,10 @@
 # Dependencies
 node_modules/
 
-# Next.js
+# Next.js & Demo build
 .next/
 out/
+demo-dist/
 next-env.d.ts
 *.tsbuildinfo
 
