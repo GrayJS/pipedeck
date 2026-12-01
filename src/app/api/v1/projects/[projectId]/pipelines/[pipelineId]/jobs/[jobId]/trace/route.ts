@@ -1,23 +1,38 @@
 import { NextResponse } from "next/server";
 import { getConfig } from "@/lib/config";
-import { decryptSecret, loadConfigEncryptionKey, loadFileSecretKey } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
+import { resolveActiveSecretKey } from "@/lib/services/monitoring";
 import { DEMO_JOB_TRACES, MAX_TRACE_BYTES, sanitizeJobTrace } from "@/lib/services/trace";
 import { API_ERROR_CODES } from "@/shared/errors";
 
 export const dynamic = "force-dynamic";
 
-function resolveReadToken(): string | null {
-  const fileSecret = loadFileSecretKey();
-  if (fileSecret) return fileSecret;
-  const db = getDb();
-  const row = db
-    .prepare("SELECT encrypted_secret_key FROM monitoring_settings WHERE id = 1")
-    .get() as { encrypted_secret_key: string | null } | undefined;
-  if (!row?.encrypted_secret_key) return null;
-  const key = loadConfigEncryptionKey();
-  if (!key) return null;
-  return decryptSecret(row.encrypted_secret_key, key);
+async function readStreamCapped(
+  res: Response,
+  maxBytes: number,
+): Promise<{ text: string; exceeded: boolean }> {
+  if (!res.body) {
+    return { text: "", exceeded: false };
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { text: "", exceeded: true };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return { text: Buffer.concat(chunks).toString("utf8"), exceeded: false };
 }
 
 export async function GET(
@@ -75,7 +90,7 @@ export async function GET(
     );
   }
 
-  const token = resolveReadToken();
+  const token = resolveActiveSecretKey();
   if (!token) {
     return NextResponse.json(
       { code: API_ERROR_CODES.UNAUTHORIZED, message: "GitLab read token not configured" },
@@ -113,7 +128,13 @@ export async function GET(
       );
     }
 
-    const raw = await res.text();
+    const { text: raw, exceeded } = await readStreamCapped(res, MAX_TRACE_BYTES);
+    if (exceeded) {
+      return NextResponse.json(
+        { code: API_ERROR_CODES.TRACE_TOO_LARGE, message: "Job trace exceeds 5 MiB limit" },
+        { status: 413, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const sanitized = sanitizeJobTrace(raw);
     return NextResponse.json(sanitized, {
       status: 200,

@@ -28,8 +28,16 @@ function formatDuration(sec: number | null): string {
 export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
   const t = useTranslations();
   const router = useRouter();
-  const [stages, setStages] = useState(detail.stages);
-  const [pipelineStatus, setPipelineStatus] = useState(detail.status);
+  const detailVersion = `${detail.status}:${detail.stages
+    .map((s) => s.jobs.map((j) => `${j.jobId}:${j.status}`).join(","))
+    .join("|")}`;
+  const [optimistic, setOptimistic] = useState<{
+    version: string;
+    status: string;
+    stages: PipelineDetailView["stages"];
+  } | null>(null);
+  const stages = optimistic?.version === detailVersion ? optimistic.stages : detail.stages;
+  const pipelineStatus = optimistic?.version === detailVersion ? optimistic.status : detail.status;
   const firstJob = detail.stages[0]?.jobs[0] ?? null;
   const [selectedJob, setSelectedJob] = useState<PipelineJobItem | null>(firstJob);
   const [traceState, setTraceState] = useState<{ jobId: number | null; text: string }>({
@@ -130,23 +138,24 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
         return;
       }
 
-      // Optimistically reflect state change on the page
+      // Optimistically reflect state change on the page until SSE delivers fresh server state
       const act = pendingPreview.preview.action;
       if (act === "play" && pendingPreview.preview.jobId) {
         const targetJobId = pendingPreview.preview.jobId;
-        setStages((prev) =>
-          prev.map((st) => ({
+        setOptimistic({
+          version: detailVersion,
+          status: "running",
+          stages: stages.map((st) => ({
             ...st,
             jobs: st.jobs.map((j) =>
               j.jobId === targetJobId ? { ...j, status: "running", canPlay: false } : j,
             ),
           })),
-        );
-        setPipelineStatus("running");
+        });
       } else if (act === "cancel") {
-        setPipelineStatus("canceled");
+        setOptimistic({ version: detailVersion, status: "canceled", stages });
       } else if (act === "retry") {
-        setPipelineStatus("running");
+        setOptimistic({ version: detailVersion, status: "running", stages });
       }
 
       setActionFeedback({

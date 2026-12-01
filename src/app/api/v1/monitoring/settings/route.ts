@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getConfig } from "@/lib/config";
 import {
   ADMIN_CSRF_COOKIE,
   getAdminContext,
@@ -35,10 +36,11 @@ export async function GET(): Promise<NextResponse> {
   );
 
   if (isNew) {
+    const isHttpsOrigin = getConfig().DASHBOARD_ORIGIN.startsWith("https://");
     response.cookies.set(ADMIN_CSRF_COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsOrigin,
       path: "/",
     });
   }
