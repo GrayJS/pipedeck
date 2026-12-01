@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getProjectMetrics } from "@/lib/services/metrics";
+import { getProjectMetricsWithBackfill } from "@/lib/services/metrics";
 import { API_ERROR_CODES } from "@/shared/errors";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function GET(
   const days: 7 | 30 | 90 = rawDays === 90 ? 90 : rawDays === 30 ? 30 : 7;
   const ref = url.searchParams.get("ref") ?? "all";
 
-  const metrics = getProjectMetrics(pid, days, ref);
+  const metrics = await getProjectMetricsWithBackfill(pid, days, ref);
   if (!metrics) {
     return NextResponse.json(
       { code: API_ERROR_CODES.NOT_FOUND, message: "Project not found in active scope" },

@@ -22,6 +22,7 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
     delete process.env.DEMO_MODE;
     delete process.env.GITLAB_BASE_URL;
     delete process.env.GITLAB_SECRET_KEY_FILE;
+    delete process.env.GITLAB_ACTION_TARGETS;
     resetConfigCacheForTest();
     if (tmpDir) {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -263,6 +264,49 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
       if (rejected.ok) return;
       expect(rejected.code).toBe("forbidden");
       expect(rejected.audit?.outcome).toBe("rejected");
+
+      // GITLAB_ACTION_TARGETS=[] -> zero projects permitted
+      process.env.GITLAB_ACTION_TARGETS = "[]";
+      resetConfigCacheForTest();
+      await expect(
+        createActionPreview({
+          userId: 42,
+          username: "alice",
+          accessToken: "gloauth-alice",
+          action: "create",
+          projectId: 101,
+          ref: "main",
+          variables: [],
+        }),
+      ).rejects.toThrow(/GITLAB_ACTION_TARGETS/);
+
+      // Allow only develop branch on pipedeck-test -> main blocked, develop allowed
+      process.env.GITLAB_ACTION_TARGETS = JSON.stringify([
+        { project: "GrayJS/pipedeck-test", refs: ["develop"] },
+      ]);
+      resetConfigCacheForTest();
+      await expect(
+        createActionPreview({
+          userId: 42,
+          username: "alice",
+          accessToken: "gloauth-alice",
+          action: "create",
+          projectId: 101,
+          ref: "main",
+          variables: [],
+        }),
+      ).rejects.toThrow(/GITLAB_ACTION_TARGETS/);
+
+      const devAllowed = await createActionPreview({
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
+        action: "create",
+        projectId: 101,
+        ref: "develop",
+        variables: [],
+      });
+      expect(devAllowed.ref).toBe("develop");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

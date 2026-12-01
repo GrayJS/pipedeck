@@ -2,6 +2,18 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
+export interface ActionTargetRule {
+  project: string | number;
+  refs?: string[];
+  actions?: Array<"create" | "retry" | "cancel" | "play">;
+}
+
+const actionTargetRuleSchema = z.object({
+  project: z.union([z.number().int().positive(), z.string().trim().min(1)]),
+  refs: z.array(z.string().trim().min(1)).optional(),
+  actions: z.array(z.enum(["create", "retry", "cancel", "play"])).optional(),
+});
+
 const envSchema = z.object({
   DEMO_MODE: z
     .string()
@@ -25,7 +37,16 @@ const envSchema = z.object({
   GITLAB_WEBHOOK_PUBLIC_ORIGIN: z.string().url().optional(),
   GITLAB_OAUTH_CLIENT_ID: z.string().optional(),
   GITLAB_OAUTH_CLIENT_SECRET: z.string().optional(),
+  GITLAB_ACTION_TARGETS: z
+    .string()
+    .optional()
+    .transform((v): ActionTargetRule[] | null => {
+      if (v === undefined || v.trim() === "") return null;
+      const parsed = JSON.parse(v) as unknown;
+      return z.array(actionTargetRuleSchema).parse(parsed);
+    }),
   GITLAB_BASELINE_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  PIPELINE_TIMEOUT_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
   GITLAB_REQUEST_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
   GITLAB_REQUESTS_PER_MINUTE: z.coerce.number().int().min(10).max(2000).default(240),
   GITLAB_POLL_SECONDS: z.coerce.number().int().min(10).max(600).default(30),

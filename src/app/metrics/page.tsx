@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { MetricsCharts } from "@/components/metrics-charts";
 import { ProjectQuerySelect } from "@/components/project-query-select";
 import { listOverviewProjects } from "@/lib/services/dashboard";
-import { getProjectMetrics, type MetricDaysWindow } from "@/lib/services/metrics";
+import { getProjectMetricsWithBackfill, type MetricDaysWindow } from "@/lib/services/metrics";
 import { formatDateTime } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export default async function MetricsPage({
     Number.parseInt(sp.projectId ?? String(defaultProjectId), 10) || defaultProjectId;
   const days: MetricDaysWindow = sp.days === "90" ? 90 : sp.days === "30" ? 30 : 7;
 
-  const metrics = getProjectMetrics(projectId, days);
+  const metrics = await getProjectMetricsWithBackfill(projectId, days);
 
   return (
     <div className="flex flex-col gap-5">

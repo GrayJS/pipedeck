@@ -16,7 +16,13 @@ function formatDuration(sec: number | null): string {
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ projectId?: string; ref?: string; status?: string }>;
+  searchParams: Promise<{
+    projectId?: string;
+    ref?: string;
+    status?: string;
+    page?: string;
+    pageSize?: string;
+  }>;
 }) {
   const t = await getTranslations();
   const sp = await searchParams;
@@ -24,11 +30,27 @@ export default async function HistoryPage({
   const defaultProjectId = overview.items[0]?.projectId ?? 101;
   const projectId =
     Number.parseInt(sp.projectId ?? String(defaultProjectId), 10) || defaultProjectId;
+  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const pageSize = Math.min(100, Math.max(10, Number.parseInt(sp.pageSize ?? "25", 10) || 25));
 
   const history = listProjectPipelineHistory(projectId, {
     ref: sp.ref,
     status: sp.status,
+    page,
+    pageSize,
   });
+
+  const total = history?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  function buildPageHref(nextPage: number) {
+    const qs = new URLSearchParams({ projectId: String(projectId), page: String(nextPage) });
+    if (sp.ref) qs.set("ref", sp.ref);
+    if (sp.status) qs.set("status", sp.status);
+    if (sp.pageSize) qs.set("pageSize", String(pageSize));
+    return `/history?${qs.toString()}`;
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -150,6 +172,50 @@ export default async function HistoryPage({
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-[12.5px]"
+            style={{ borderColor: "var(--border)", color: "var(--text-2)" }}
+          >
+            <span className="mono">
+              {t("overview.paginationSummary", { total, page: safePage, totalPages })}
+            </span>
+            <div className="flex items-center gap-2">
+              {safePage > 1 ? (
+                <Link
+                  href={buildPageHref(safePage - 1)}
+                  className="inline-flex h-8 items-center rounded-md border px-2.5 text-[12.5px] font-medium"
+                  style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
+                >
+                  {t("overview.prevPage")}
+                </Link>
+              ) : (
+                <span
+                  className="inline-flex h-8 items-center rounded-md border px-2.5 text-[12.5px] opacity-40"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  {t("overview.prevPage")}
+                </span>
+              )}
+              {safePage < totalPages ? (
+                <Link
+                  href={buildPageHref(safePage + 1)}
+                  className="inline-flex h-8 items-center rounded-md border px-2.5 text-[12.5px] font-medium"
+                  style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
+                >
+                  {t("overview.nextPage")}
+                </Link>
+              ) : (
+                <span
+                  className="inline-flex h-8 items-center rounded-md border px-2.5 text-[12.5px] opacity-40"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  {t("overview.nextPage")}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

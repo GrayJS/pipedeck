@@ -8,10 +8,39 @@ import type { NotificationItem } from "@/lib/services/notifications";
 import { formatDateTime } from "@/shared/format";
 
 const READ_CURSOR_KEY = "pipedeck-notif-read-cursor";
+const PREFS_KEY = "pipedeck-notif-prefs";
+
+interface NotificationPrefs {
+  failed: boolean;
+  manual: boolean;
+  recovered: boolean;
+  timeout: boolean;
+  success: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  failed: true,
+  manual: true,
+  recovered: true,
+  timeout: true,
+  success: false,
+};
+
+function loadPrefs(): NotificationPrefs {
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
 
 export function NotificationsBoard({ initialItems }: { initialItems: NotificationItem[] }) {
   const t = useTranslations();
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [prefs, setPrefs] = useState<NotificationPrefs>(loadPrefs);
   const [readCursor, setReadCursor] = useState<number>(() => {
     if (typeof window === "undefined") return 101;
     const saved = Number.parseInt(localStorage.getItem(READ_CURSOR_KEY) ?? "101", 10);
@@ -20,6 +49,15 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
   const [desktopPermission, setDesktopPermission] = useState<string>(() =>
     typeof Notification !== "undefined" ? Notification.permission : "default",
   );
+
+  function togglePref(key: keyof NotificationPrefs) {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event("pipedeck-notif-prefs-changed"));
+      return next;
+    });
+  }
 
   function markAllRead() {
     const maxId = initialItems[0]?.id ?? readCursor;
@@ -33,9 +71,18 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
     setDesktopPermission(perm);
   }
 
-  const unreadCount = initialItems.filter((n) => n.id > readCursor).length;
+  const subscribedItems = initialItems.filter((n) => {
+    if (n.status === "failed") return prefs.failed;
+    if (n.status === "manual") return prefs.manual;
+    if (n.status === "recovered") return prefs.recovered;
+    if (n.status === "timeout") return prefs.timeout;
+    if (n.status === "success") return prefs.success;
+    return true;
+  });
+
+  const unreadCount = subscribedItems.filter((n) => n.id > readCursor).length;
   const visible =
-    filter === "unread" ? initialItems.filter((n) => n.id > readCursor) : initialItems;
+    filter === "unread" ? subscribedItems.filter((n) => n.id > readCursor) : subscribedItems;
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,11 +113,15 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
             <h2 className="text-[15px] font-semibold">{t("notifications.subscriptions")}</h2>
           </div>
           <div className="flex flex-col gap-2 p-4 text-[13px]">
-            {[
-              { key: "failed", label: t("notifications.subFailed"), defaultChecked: true },
-              { key: "manual", label: t("notifications.subManual"), defaultChecked: true },
-              { key: "success", label: t("notifications.subSuccess"), defaultChecked: false },
-            ].map((item) => (
+            {(
+              [
+                { key: "failed", label: t("notifications.subFailed") },
+                { key: "manual", label: t("notifications.subManual") },
+                { key: "recovered", label: t("notifications.subRecovered") },
+                { key: "timeout", label: t("notifications.subTimeout") },
+                { key: "success", label: t("notifications.subSuccess") },
+              ] as const
+            ).map((item) => (
               <label
                 key={item.key}
                 className="pd-row flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5"
@@ -79,7 +130,8 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
                 <span>{item.label}</span>
                 <input
                   type="checkbox"
-                  defaultChecked={item.defaultChecked}
+                  checked={prefs[item.key]}
+                  onChange={() => togglePref(item.key)}
                   className="h-4 w-4 cursor-pointer rounded"
                   style={{ accentColor: "var(--primary)" }}
                 />

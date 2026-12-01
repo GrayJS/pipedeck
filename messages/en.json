@@ -33,6 +33,8 @@
     "failed": "Failed",
     "canceled": "Canceled",
     "skipped": "Skipped",
+    "recovered": "Recovered",
+    "timeout": "Timed Out",
     "none": "No Pipeline"
   },
   "overview": {
@@ -202,6 +204,8 @@
     "subscriptions": "My Subscriptions",
     "subFailed": "Pipeline Failed",
     "subManual": "Manual Action Required",
+    "subRecovered": "Branch Recovered",
+    "subTimeout": "Pipeline Timed Out",
     "subSuccess": "Pipeline Passed",
     "enableDesktop": "Enable Desktop Alerts",
     "desktopEnabled": "Desktop Alerts Enabled",

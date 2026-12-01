@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPipelineDetail } from "@/lib/services/dashboard";
+import { getPipelineDetailWithLiveJobs } from "@/lib/services/dashboard";
 import { API_ERROR_CODES } from "@/shared/errors";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(
     );
   }
 
-  const detail = getPipelineDetail(pid, plId);
+  const detail = await getPipelineDetailWithLiveJobs(pid, plId);
   if (!detail) {
     return NextResponse.json(
       { code: API_ERROR_CODES.NOT_FOUND, message: "Pipeline not found in active scope" },

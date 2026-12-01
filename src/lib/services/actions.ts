@@ -97,6 +97,50 @@ export function validateVariableList(
   return { ok: true };
 }
 
+function matchesRefPattern(ref: string, pattern: string): boolean {
+  if (pattern === "*") return true;
+  if (!pattern.includes("*")) return ref === pattern;
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  return new RegExp(`^${escaped}$`).test(ref);
+}
+
+export function isActionTargetAllowed(params: {
+  projectId: number;
+  projectPath: string;
+  ref: string;
+  action: "create" | "retry" | "cancel" | "play";
+}): boolean {
+  const config = getConfig();
+  if (config.DEMO_MODE) return true;
+  const rules = config.GITLAB_ACTION_TARGETS;
+  if (rules === null) return true;
+  if (rules.length === 0) return false;
+
+  const normalizedPath = params.projectPath.toLowerCase();
+  const baseName = normalizedPath.split("/").pop() ?? normalizedPath;
+
+  return rules.some((rule) => {
+    const projectMatch =
+      typeof rule.project === "number"
+        ? rule.project === params.projectId
+        : rule.project === "*" ||
+          rule.project.toLowerCase() === normalizedPath ||
+          rule.project.toLowerCase() === baseName;
+    if (!projectMatch) return false;
+
+    if (rule.refs && rule.refs.length > 0) {
+      const refMatch = rule.refs.some((p) => matchesRefPattern(params.ref, p));
+      if (!refMatch) return false;
+    }
+
+    if (rule.actions && rule.actions.length > 0) {
+      if (!rule.actions.includes(params.action)) return false;
+    }
+
+    return true;
+  });
+}
+
 export async function createActionPreview(params: {
   userId: number;
   username: string;
@@ -133,6 +177,19 @@ export async function createActionPreview(params: {
       throw new Error("Project is not in active monitoring scope");
     }
     projectPath = proj.path_with_namespace;
+
+    if (
+      !isActionTargetAllowed({
+        projectId: params.projectId,
+        projectPath,
+        ref: params.ref,
+        action: params.action,
+      })
+    ) {
+      throw new Error(
+        `Action "${params.action}" on ${projectPath} (${params.ref}) is not permitted by GITLAB_ACTION_TARGETS policy`,
+      );
+    }
 
     const pl = params.pipelineId
       ? (db
@@ -298,6 +355,17 @@ export async function executeConfirmedAction(params: {
       preview.action === "create"
         ? 4822 + Math.floor(Math.random() * 50)
         : (preview.pipelineId ?? 4821);
+  } else if (
+    !isActionTargetAllowed({
+      projectId: preview.projectId,
+      projectPath: preview.projectPath,
+      ref: preview.ref,
+      action: preview.action,
+    })
+  ) {
+    outcome = "rejected";
+    message = `Action "${preview.action}" on ${preview.projectPath} (${preview.ref}) is not permitted by GITLAB_ACTION_TARGETS policy`;
+    failureCode = "forbidden";
   } else {
     const oauthConfigured = Boolean(
       config.GITLAB_OAUTH_CLIENT_ID && config.GITLAB_OAUTH_CLIENT_SECRET,

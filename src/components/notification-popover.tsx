@@ -8,6 +8,34 @@ import type { NotificationItem } from "@/lib/services/notifications";
 import { formatDateTime } from "@/shared/format";
 
 const READ_CURSOR_KEY = "pipedeck-notif-read-cursor";
+const PREFS_KEY = "pipedeck-notif-prefs";
+
+interface NotificationPrefs {
+  failed: boolean;
+  manual: boolean;
+  recovered: boolean;
+  timeout: boolean;
+  success: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  failed: true,
+  manual: true,
+  recovered: true,
+  timeout: true,
+  success: false,
+};
+
+function loadPrefs(): NotificationPrefs {
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
 
 function badgeStyle(status: string) {
   if (status === "failed") {
@@ -26,12 +54,19 @@ export function NotificationPopover() {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [prefs, setPrefs] = useState<NotificationPrefs>(loadPrefs);
   const [readCursor, setReadCursor] = useState<number>(() => {
     if (typeof window === "undefined") return 101;
     const saved = Number.parseInt(localStorage.getItem(READ_CURSOR_KEY) ?? "101", 10);
     return Number.isFinite(saved) ? saved : 101;
   });
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onPrefs = () => setPrefs(loadPrefs());
+    window.addEventListener("pipedeck-notif-prefs-changed", onPrefs);
+    return () => window.removeEventListener("pipedeck-notif-prefs-changed", onPrefs);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -80,7 +115,16 @@ export function NotificationPopover() {
     localStorage.setItem(READ_CURSOR_KEY, String(maxId));
   }
 
-  const unreadCount = items.filter((n) => n.id > readCursor).length;
+  const subscribedItems = items.filter((n) => {
+    if (n.status === "failed") return prefs.failed;
+    if (n.status === "manual") return prefs.manual;
+    if (n.status === "recovered") return prefs.recovered;
+    if (n.status === "timeout") return prefs.timeout;
+    if (n.status === "success") return prefs.success;
+    return true;
+  });
+
+  const unreadCount = subscribedItems.filter((n) => n.id > readCursor).length;
 
   return (
     <div ref={rootRef} className="relative">

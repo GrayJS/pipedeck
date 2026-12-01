@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { DetailBoard } from "@/components/detail-board";
-import { getPipelineDetail, listOverviewProjects } from "@/lib/services/dashboard";
+import { getPipelineDetailWithLiveJobs, listOverviewProjects } from "@/lib/services/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function DetailPage({
   const pipelineId =
     Number.parseInt(sp.pipelineId ?? String(fallbackProject?.pipelineId ?? 4821), 10) || 4821;
 
-  const detail = getPipelineDetail(projectId, pipelineId);
+  const detail = await getPipelineDetailWithLiveJobs(projectId, pipelineId);
   if (!detail) {
     return (
       <div

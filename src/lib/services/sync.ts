@@ -118,6 +118,39 @@ export async function syncProjectIncremental(
              event_key, project_id, pipeline_id, status, observed_at
            ) VALUES (?, ?, ?, ?, ?)`,
         ).run(eventKey, projectId, p.id, p.status, nowIso);
+
+        // Same-branch recovery detection: previous pipeline on same ref was failed, current is success
+        if (p.status === "success") {
+          const prevOnBranch = db
+            .prepare(
+              `SELECT status FROM pipelines
+               WHERE instance_id = ? AND project_id = ? AND ref = ? AND pipeline_id < ?
+               ORDER BY pipeline_id DESC LIMIT 1`,
+            )
+            .get(instanceId, projectId, p.ref, p.id) as { status: string } | undefined;
+          if (prevOnBranch?.status === "failed") {
+            const recoverKey = `pipeline:${projectId}:${p.id}:recovered`;
+            db.prepare(
+              `INSERT OR IGNORE INTO notification_events (
+                 event_key, project_id, pipeline_id, status, observed_at
+               ) VALUES (?, ?, ?, 'recovered', ?)`,
+            ).run(recoverKey, projectId, p.id, nowIso);
+          }
+        }
+      }
+
+      // Running timeout detection
+      if (p.status === "running") {
+        const createdMs = Date.parse(p.created_at);
+        const timeoutMs = config.PIPELINE_TIMEOUT_MINUTES * 60 * 1000;
+        if (Number.isFinite(createdMs) && nowMs - createdMs > timeoutMs) {
+          const timeoutKey = `pipeline:${projectId}:${p.id}:timeout`;
+          db.prepare(
+            `INSERT OR IGNORE INTO notification_events (
+               event_key, project_id, pipeline_id, status, observed_at
+             ) VALUES (?, ?, ?, 'timeout', ?)`,
+          ).run(timeoutKey, projectId, p.id, nowIso);
+        }
       }
 
       if (ACTIVE_STATUSES.has(p.status) || p.id === pipelines[0]?.id) {
@@ -233,15 +266,75 @@ export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise
   const runId = Number(insertRun.lastInsertRowid);
 
   const instanceId = new URL(config.GITLAB_BASE_URL).origin;
-  const activeProjects = db
-    .prepare("SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'")
-    .all(instanceId) as Array<{ project_id: number }>;
-
   const client = new GitLabClient({
     baseUrl: config.GITLAB_BASE_URL,
     token,
     maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
   });
+
+  // On manual sync, re-discover any newly created projects inside monitored groups/subgroups
+  if (triggerType === "manual") {
+    const groupTargets = db
+      .prepare(
+        "SELECT gitlab_id, include_subgroups FROM monitoring_targets WHERE type = 'group' AND status = 'active'",
+      )
+      .all() as Array<{ gitlab_id: number; include_subgroups: number }>;
+
+    if (groupTargets.length > 0) {
+      const nowIso = new Date().toISOString();
+      const upsertDiscovered = db.prepare(
+        `INSERT INTO projects (
+           instance_id, project_id, name, path_with_namespace, namespace_name,
+           default_branch, web_url, ci_config_path, access_status, last_verified_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+         ON CONFLICT(instance_id, project_id) DO UPDATE SET
+           name = excluded.name,
+           path_with_namespace = excluded.path_with_namespace,
+           namespace_name = excluded.namespace_name,
+           default_branch = excluded.default_branch,
+           web_url = excluded.web_url,
+           ci_config_path = COALESCE(excluded.ci_config_path, projects.ci_config_path),
+           access_status = 'active',
+           last_verified_at = excluded.last_verified_at,
+           updated_at = excluded.updated_at`,
+      );
+      for (const gt of groupTargets) {
+        try {
+          const discovered = await client.listGroupProjects(
+            gt.gitlab_id,
+            gt.include_subgroups === 1,
+          );
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            for (const proj of discovered) {
+              upsertDiscovered.run(
+                instanceId,
+                proj.id,
+                proj.name,
+                proj.path_with_namespace,
+                proj.namespace?.full_path ?? proj.namespace?.name ?? "",
+                proj.default_branch ?? null,
+                proj.web_url ?? null,
+                proj.ci_config_path ?? null,
+                nowIso,
+                nowIso,
+              );
+            }
+            db.exec("COMMIT");
+          } catch (err) {
+            db.exec("ROLLBACK");
+            throw err;
+          }
+        } catch (err) {
+          logger.warn({ err, groupId: gt.gitlab_id }, "Group project re-discovery failed");
+        }
+      }
+    }
+  }
+
+  const activeProjects = db
+    .prepare("SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'")
+    .all(instanceId) as Array<{ project_id: number }>;
 
   let projectsChecked = 0;
   let pipelinesUpdated = 0;

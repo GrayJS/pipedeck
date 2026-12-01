@@ -1,5 +1,7 @@
 import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
+import { GitLabClient } from "@/lib/gitlab/client";
+import { resolveActiveSecretKey } from "@/lib/services/monitoring";
 
 export interface DailyMetricPoint {
   date: string;
@@ -171,4 +173,87 @@ export function getProjectMetrics(
     timeZone: config.DASHBOARD_TIME_ZONE,
     rows,
   });
+}
+
+const globalForBackfill = globalThis as typeof globalThis & {
+  __pipedeckMetricsBackfill?: Map<string, number>;
+};
+
+export async function getProjectMetricsWithBackfill(
+  projectId: number,
+  days: MetricDaysWindow = 7,
+  ref = "all",
+): Promise<ProjectMetricsView | null> {
+  const config = getConfig();
+  if (config.DEMO_MODE || days <= config.GITLAB_BASELINE_DAYS) {
+    return getProjectMetrics(projectId, days, ref);
+  }
+
+  const db = getDb();
+  const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+  const active = db
+    .prepare(
+      "SELECT project_id FROM projects WHERE instance_id = ? AND project_id = ? AND access_status = 'active'",
+    )
+    .get(instanceId, projectId);
+  if (!active) return null;
+
+  if (!globalForBackfill.__pipedeckMetricsBackfill) {
+    globalForBackfill.__pipedeckMetricsBackfill = new Map();
+  }
+  const cacheKey = `${instanceId}:${projectId}:${days}`;
+  const lastBackfill = globalForBackfill.__pipedeckMetricsBackfill.get(cacheKey) ?? 0;
+  const token = resolveActiveSecretKey();
+
+  if (token && Date.now() - lastBackfill > 10 * 60 * 1000) {
+    try {
+      const client = new GitLabClient({
+        baseUrl: config.GITLAB_BASE_URL,
+        token,
+        maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+      });
+      const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+      const pipelines = await client.listProjectPipelines(projectId, {
+        updatedAfter: since,
+        perPage: 100,
+        maxPages: 10,
+      });
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        for (const p of pipelines) {
+          db.prepare(
+            `INSERT INTO pipelines (
+               instance_id, project_id, pipeline_id, ref, sha, source, status,
+               duration_seconds, web_url, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+               status = excluded.status,
+               duration_seconds = COALESCE(excluded.duration_seconds, pipelines.duration_seconds),
+               updated_at = excluded.updated_at`,
+          ).run(
+            instanceId,
+            projectId,
+            p.id,
+            p.ref,
+            p.sha,
+            p.source ?? null,
+            p.status,
+            typeof p.duration === "number" ? Math.round(p.duration) : null,
+            p.web_url ?? null,
+            p.created_at,
+            p.updated_at,
+          );
+        }
+        db.exec("COMMIT");
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+      globalForBackfill.__pipedeckMetricsBackfill.set(cacheKey, Date.now());
+    } catch {
+      // Fall back to locally synced records if GitLab backfill fails
+    }
+  }
+
+  return getProjectMetrics(projectId, days, ref);
 }

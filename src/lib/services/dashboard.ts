@@ -1,5 +1,7 @@
 import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
+import { GitLabClient } from "@/lib/gitlab/client";
+import { resolveActiveSecretKey } from "@/lib/services/monitoring";
 import type { StageNode, StageStatus } from "@/components/stage-stepper";
 
 export interface ProjectOverviewItem {
@@ -686,4 +688,70 @@ export function getPipelineDetail(
     durationSeconds: pl.duration_seconds,
     stages: [...stageGroups.entries()].map(([name, jobs]) => ({ name, jobs })),
   };
+}
+
+export async function getPipelineDetailWithLiveJobs(
+  projectId: number,
+  pipelineId: number,
+): Promise<PipelineDetailView | null> {
+  const detail = getPipelineDetail(projectId, pipelineId);
+  if (!detail) return null;
+
+  const config = getConfig();
+  if (config.DEMO_MODE || detail.stages.length > 0) {
+    return detail;
+  }
+
+  const token = resolveActiveSecretKey();
+  if (!token) return detail;
+
+  try {
+    const client = new GitLabClient({
+      baseUrl: config.GITLAB_BASE_URL,
+      token,
+      maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+    });
+    const jobs = await client.listPipelineJobs(projectId, pipelineId);
+    if (jobs.length === 0) return detail;
+
+    const db = getDb();
+    const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+    const nowIso = new Date().toISOString();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const j of jobs) {
+        const statusAt = j.finished_at ?? j.started_at ?? j.created_at ?? nowIso;
+        db.prepare(
+          `INSERT INTO jobs (
+             instance_id, project_id, job_id, pipeline_id, name, stage, status,
+             duration_seconds, status_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(instance_id, project_id, job_id) DO UPDATE SET
+             status = excluded.status,
+             duration_seconds = COALESCE(excluded.duration_seconds, jobs.duration_seconds),
+             status_at = excluded.status_at,
+             updated_at = excluded.updated_at`,
+        ).run(
+          instanceId,
+          projectId,
+          j.id,
+          pipelineId,
+          j.name,
+          j.stage,
+          j.status,
+          typeof j.duration === "number" ? Math.round(j.duration) : null,
+          statusAt,
+          nowIso,
+        );
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+
+    return getPipelineDetail(projectId, pipelineId);
+  } catch {
+    return detail;
+  }
 }
