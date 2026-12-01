@@ -513,12 +513,16 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
                         color:
                           project.ciConfigStatus === "configured"
                             ? "var(--text-2)"
-                            : "var(--warn-ink)",
+                            : project.ciConfigStatus === "missing"
+                              ? "var(--warn-ink)"
+                              : "var(--text-3)",
                       }}
                     >
                       {project.ciConfigStatus === "configured"
                         ? t("overview.ciConfigured")
-                        : t("overview.ciMissing")}
+                        : project.ciConfigStatus === "missing"
+                          ? t("overview.ciMissing")
+                          : t("overview.ciUnknown")}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2.5">

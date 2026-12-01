@@ -103,5 +103,15 @@ describe("Stage 4: trace sanitization and active scope isolation", () => {
     expect(all.items).toHaveLength(65);
     expect(all.total).toBe(65);
     expect(all.items.some((p) => p.name === "service-65")).toBe(true);
+    // Unchecked projects without pipelines stay 'unknown' rather than 'missing'
+    expect(all.items[0]?.ciConfigStatus).toBe("unknown");
+
+    // Once a pipeline exists, unknown ci_config_status resolves as 'configured'
+    db.prepare(
+      `INSERT INTO pipelines (instance_id, project_id, pipeline_id, ref, sha, status, created_at, updated_at)
+       VALUES (?, 1001, 7001, 'main', 'abc1234', 'success', ?, ?)`,
+    ).run(instanceId, now, now);
+    const updated = listOverviewProjects({ includeAll: true });
+    expect(updated.items.find((p) => p.projectId === 1001)?.ciConfigStatus).toBe("configured");
   });
 });

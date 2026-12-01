@@ -48,6 +48,7 @@
     "viewDetail": "查看详情",
     "ciConfigured": "已配置",
     "ciMissing": "缺少仓库内配置",
+    "ciUnknown": "未检测",
     "colProject": "项目 / 群组",
     "colPipeline": "流水线",
     "colRef": "分支",

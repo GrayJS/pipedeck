@@ -48,6 +48,7 @@
     "viewDetail": "Inspect",
     "ciConfigured": "Configured",
     "ciMissing": "Missing CI config",
+    "ciUnknown": "Unknown",
     "colProject": "Project / Group",
     "colPipeline": "Pipeline",
     "colRef": "Ref",

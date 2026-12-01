@@ -128,6 +128,29 @@ export async function syncProjectIncremental(
     throw err;
   }
 
+  // Update projects.ci_config_status accurately
+  const projMeta = db
+    .prepare(
+      "SELECT default_branch, ci_config_status FROM projects WHERE instance_id = ? AND project_id = ?",
+    )
+    .get(instanceId, projectId) as
+    { default_branch: string | null; ci_config_status: string } | undefined;
+
+  if (projMeta) {
+    if (pipelines.length > 0 && projMeta.ci_config_status !== "configured") {
+      db.prepare(
+        "UPDATE projects SET ci_config_status = 'configured', updated_at = ? WHERE instance_id = ? AND project_id = ?",
+      ).run(nowIso, instanceId, projectId);
+    } else if (pipelines.length === 0 && (isBaseline || projMeta.ci_config_status === "unknown")) {
+      const detected = await client.checkCiConfigStatus(projectId, projMeta.default_branch);
+      if (detected !== projMeta.ci_config_status) {
+        db.prepare(
+          "UPDATE projects SET ci_config_status = ?, updated_at = ? WHERE instance_id = ? AND project_id = ?",
+        ).run(detected, nowIso, instanceId, projectId);
+      }
+    }
+  }
+
   // Fetch jobs for active/manual pipelines so overview stage progress stays fresh
   for (const pipelineId of activePipelineIds.slice(0, 3)) {
     const jobs = await client.listPipelineJobs(projectId, pipelineId);

@@ -306,6 +306,34 @@ export class GitLabClient {
     return data;
   }
 
+  async checkCiConfigStatus(
+    projectId: number,
+    defaultBranch?: string | null,
+    ciConfigPath?: string | null,
+  ): Promise<"configured" | "missing" | "unknown"> {
+    const branch = defaultBranch?.trim();
+    if (!branch) return "unknown";
+    const filePath = ciConfigPath?.trim() || ".gitlab-ci.yml";
+    // External/remote CI config paths (e.g. "file@group/project" or "https://...") are configured outside repo
+    if (filePath.includes("@") || /^https?:\/\//i.test(filePath)) {
+      return "configured";
+    }
+
+    const encodedFile = encodeURIComponent(filePath);
+    const qs = new URLSearchParams({ ref: branch });
+    try {
+      await this.requestJson<unknown>(
+        `/projects/${projectId}/repository/files/${encodedFile}?${qs.toString()}`,
+      );
+      return "configured";
+    } catch (err) {
+      if (err instanceof GitLabApiError && err.kind === "not_found") {
+        return "missing";
+      }
+      return "unknown";
+    }
+  }
+
   async createPipeline(
     projectId: number,
     ref: string,
