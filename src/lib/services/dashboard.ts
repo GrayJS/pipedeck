@@ -267,6 +267,7 @@ export function listOverviewProjects(filters?: {
   status?: string;
   page?: number;
   pageSize?: number;
+  includeAll?: boolean;
 }): {
   items: ProjectOverviewItem[];
   groups: string[];
@@ -277,7 +278,8 @@ export function listOverviewProjects(filters?: {
   demoMode: boolean;
 } {
   const config = getConfig();
-  const page = Math.max(1, filters?.page ?? 1);
+  const includeAll = filters?.includeAll === true;
+  const page = includeAll ? 1 : Math.max(1, filters?.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 50));
 
   const baseUrl = config.GITLAB_BASE_URL.replace(/\/+$/, "");
@@ -323,19 +325,45 @@ export function listOverviewProjects(filters?: {
       updated_at: string | null;
     }>;
 
-    const jobsStmt = db.prepare(
-      "SELECT stage, status, duration_seconds FROM jobs WHERE instance_id = ? AND project_id = ? AND pipeline_id = ? ORDER BY job_id ASC",
-    );
+    const latestJobRows = db
+      .prepare(
+        `SELECT j.project_id, j.pipeline_id, j.stage, j.status, j.duration_seconds
+         FROM jobs j
+         INNER JOIN (
+           SELECT p.project_id, MAX(pl.pipeline_id) AS latest_pipeline_id
+           FROM projects p
+           INNER JOIN pipelines pl
+             ON pl.instance_id = p.instance_id AND pl.project_id = p.project_id
+           WHERE p.instance_id = ? AND p.access_status = 'active'
+           GROUP BY p.project_id
+         ) latest
+           ON latest.project_id = j.project_id
+          AND latest.latest_pipeline_id = j.pipeline_id
+         WHERE j.instance_id = ?
+         ORDER BY j.job_id ASC`,
+      )
+      .all(instanceId, instanceId) as Array<{
+      project_id: number;
+      pipeline_id: number;
+      stage: string;
+      status: string;
+      duration_seconds: number | null;
+    }>;
+
+    const jobsByPipelineKey = new Map<
+      string,
+      Array<{ stage: string; status: string; duration_seconds: number | null }>
+    >();
+    for (const j of latestJobRows) {
+      const key = `${j.project_id}:${j.pipeline_id}`;
+      const list = jobsByPipelineKey.get(key) ?? [];
+      list.push({ stage: j.stage, status: j.status, duration_seconds: j.duration_seconds });
+      jobsByPipelineKey.set(key, list);
+    }
 
     allItems = rows.map((r) => {
       const stages = r.pipeline_id
-        ? summarizeStagesFromJobs(
-            jobsStmt.all(instanceId, r.project_id, r.pipeline_id) as Array<{
-              stage: string;
-              status: string;
-              duration_seconds: number | null;
-            }>,
-          )
+        ? summarizeStagesFromJobs(jobsByPipelineKey.get(`${r.project_id}:${r.pipeline_id}`) ?? [])
         : [];
       return {
         projectId: r.project_id,
@@ -383,12 +411,12 @@ export function listOverviewProjects(filters?: {
   const start = (page - 1) * pageSize;
 
   return {
-    items: filtered.slice(start, start + pageSize),
+    items: includeAll ? filtered : filtered.slice(start, start + pageSize),
     groups,
     statusCounts,
     total: filtered.length,
     page,
-    pageSize,
+    pageSize: includeAll ? filtered.length : pageSize,
     demoMode: config.DEMO_MODE,
   };
 }

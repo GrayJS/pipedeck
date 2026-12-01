@@ -76,4 +76,32 @@ describe("Stage 4: trace sanitization and active scope isolation", () => {
     expect(getPipelineDetail(101, 4821)?.pipelineId).toBe(4821);
     expect(getPipelineDetail(999, 5001)).toBeNull();
   });
+
+  it("returns all synced projects when includeAll is enabled instead of truncating at 50", () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pipedeck-stage4-all-"));
+    process.env.DEMO_MODE = "false";
+    process.env.DATA_DIR = tmpDir;
+    process.env.GITLAB_BASE_URL = "https://gitlab.example.com";
+    resetConfigCacheForTest();
+
+    const db = getDb();
+    const now = new Date().toISOString();
+    const instanceId = "https://gitlab.example.com";
+    const insertProj = db.prepare(
+      `INSERT INTO projects (instance_id, project_id, name, path_with_namespace, namespace_name, access_status, updated_at)
+       VALUES (?, ?, ?, ?, 'platform', 'active', ?)`,
+    );
+    for (let i = 1; i <= 65; i += 1) {
+      insertProj.run(instanceId, 1000 + i, `service-${i}`, `platform/service-${i}`, now);
+    }
+
+    const paginated = listOverviewProjects();
+    expect(paginated.items).toHaveLength(50);
+    expect(paginated.total).toBe(65);
+
+    const all = listOverviewProjects({ includeAll: true });
+    expect(all.items).toHaveLength(65);
+    expect(all.total).toBe(65);
+    expect(all.items.some((p) => p.name === "service-65")).toBe(true);
+  });
 });

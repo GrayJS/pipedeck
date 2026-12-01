@@ -106,6 +106,22 @@ function ensureSettingsRow(): {
   };
 }
 
+export function resolveActiveSecretKey(): string | null {
+  const fileKey = loadFileSecretKey();
+  if (fileKey) return fileKey;
+
+  const row = ensureSettingsRow();
+  if (!row.encrypted_secret_key) return null;
+
+  const encKey = loadConfigEncryptionKey();
+  if (!encKey) return null;
+  try {
+    return decryptSecret(row.encrypted_secret_key, encKey);
+  } catch {
+    return null;
+  }
+}
+
 export function getMonitoringSettingsView(): MonitoringSettingsView {
   const config = getConfig();
   const row = ensureSettingsRow();

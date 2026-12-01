@@ -111,7 +111,10 @@ export class GitLabClient {
     if (next) next();
   }
 
-  private async requestJson<T>(endpointPath: string): Promise<{ data: T; headers: Headers }> {
+  private async requestJson<T>(
+    endpointPath: string,
+    options?: { method?: "GET" | "POST"; body?: unknown },
+  ): Promise<{ data: T; headers: Headers }> {
     const url = endpointPath.startsWith("http")
       ? endpointPath
       : `${this.apiBase}${endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`}`;
@@ -121,33 +124,57 @@ export class GitLabClient {
       throw new GitLabApiError("network_error", "Refused cross-origin GitLab request");
     }
 
+    const method = options?.method ?? "GET";
+    const headers: Record<string, string> = {
+      "PRIVATE-TOKEN": this.token,
+      Accept: "application/json",
+    };
+    let serializedBody: string | undefined;
+    if (options?.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      serializedBody = JSON.stringify(options.body);
+    }
+
     await this.acquireSlot();
     try {
       const response = await fetch(url, {
-        method: "GET",
+        method,
         redirect: "error",
         signal: AbortSignal.timeout(this.timeoutMs),
-        headers: {
-          "PRIVATE-TOKEN": this.token,
-          Accept: "application/json",
-        },
+        headers,
+        body: serializedBody,
       });
 
       if (!response.ok) {
+        let upstreamMessage = "";
+        try {
+          const errJson = (await response.json()) as { message?: unknown; error?: unknown };
+          if (typeof errJson.message === "string") upstreamMessage = errJson.message;
+          else if (typeof errJson.error === "string") upstreamMessage = errJson.error;
+        } catch {
+          // ignore non-JSON error bodies
+        }
+
         if (response.status === 401) {
-          throw new GitLabApiError("invalid_credentials", "GitLab rejected the access token", {
-            status: 401,
-          });
+          throw new GitLabApiError(
+            "invalid_credentials",
+            upstreamMessage || "GitLab rejected the access token",
+            { status: 401 },
+          );
         }
         if (response.status === 403) {
-          throw new GitLabApiError("forbidden", "Insufficient GitLab permissions", {
-            status: 403,
-          });
+          throw new GitLabApiError(
+            "forbidden",
+            upstreamMessage || "Insufficient GitLab permissions (write actions require api scope)",
+            { status: 403 },
+          );
         }
         if (response.status === 404) {
-          throw new GitLabApiError("not_found", "GitLab target not found or not visible", {
-            status: 404,
-          });
+          throw new GitLabApiError(
+            "not_found",
+            upstreamMessage || "GitLab target not found or not visible",
+            { status: 404 },
+          );
         }
         if (response.status === 429) {
           const rawRetry = response.headers.get("retry-after");
@@ -157,16 +184,18 @@ export class GitLabClient {
             retryAfterSeconds: Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : 60,
           });
         }
-        throw new GitLabApiError("upstream_error", `GitLab returned HTTP ${response.status}`, {
-          status: response.status,
-        });
+        throw new GitLabApiError(
+          "upstream_error",
+          upstreamMessage || `GitLab returned HTTP ${response.status}`,
+          { status: response.status },
+        );
       }
 
       const data = (await response.json()) as T;
       return { data, headers: response.headers };
     } catch (err) {
       if (err instanceof GitLabApiError) throw err;
-      logger.warn({ err, endpointPath }, "GitLab API network error");
+      logger.warn({ err, endpointPath, method }, "GitLab API network error");
       throw new GitLabApiError("network_error", "Failed to reach GitLab instance");
     } finally {
       this.releaseSlot();
@@ -273,6 +302,58 @@ export class GitLabClient {
   async listPipelineJobs(projectId: number, pipelineId: number): Promise<GitLabJobSummary[]> {
     const { data } = await this.requestJson<GitLabJobSummary[]>(
       `/projects/${projectId}/pipelines/${pipelineId}/jobs?per_page=100`,
+    );
+    return data;
+  }
+
+  async createPipeline(
+    projectId: number,
+    ref: string,
+    variables: Array<{ key: string; value: string }> = [],
+  ): Promise<GitLabPipelineSummary> {
+    const { data } = await this.requestJson<GitLabPipelineSummary>(
+      `/projects/${projectId}/pipeline`,
+      {
+        method: "POST",
+        body: {
+          ref,
+          variables: variables.map((v) => ({ key: v.key, value: v.value })),
+        },
+      },
+    );
+    return data;
+  }
+
+  async retryPipeline(projectId: number, pipelineId: number): Promise<GitLabPipelineSummary> {
+    const { data } = await this.requestJson<GitLabPipelineSummary>(
+      `/projects/${projectId}/pipelines/${pipelineId}/retry`,
+      { method: "POST" },
+    );
+    return data;
+  }
+
+  async cancelPipeline(projectId: number, pipelineId: number): Promise<GitLabPipelineSummary> {
+    const { data } = await this.requestJson<GitLabPipelineSummary>(
+      `/projects/${projectId}/pipelines/${pipelineId}/cancel`,
+      { method: "POST" },
+    );
+    return data;
+  }
+
+  async playJob(
+    projectId: number,
+    jobId: number,
+    variables: Array<{ key: string; value: string }> = [],
+  ): Promise<GitLabJobSummary> {
+    const body =
+      variables.length > 0
+        ? {
+            job_variables_attributes: variables.map((v) => ({ key: v.key, value: v.value })),
+          }
+        : undefined;
+    const { data } = await this.requestJson<GitLabJobSummary>(
+      `/projects/${projectId}/jobs/${jobId}/play`,
+      { method: "POST", body },
     );
     return data;
   }

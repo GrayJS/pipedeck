@@ -14,19 +14,26 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const outcome = executeConfirmedAction({
+  const outcome = await executeConfirmedAction({
     userId: 1,
     confirmationToken: parsed.data.confirmationToken,
   });
 
   if (!outcome.ok) {
+    const status = outcome.code === "expired" ? 409 : outcome.code === "forbidden" ? 403 : 502;
+    const code =
+      outcome.code === "expired"
+        ? API_ERROR_CODES.PREVIEW_EXPIRED
+        : outcome.code === "forbidden"
+          ? API_ERROR_CODES.FORBIDDEN
+          : API_ERROR_CODES.SERVICE_UNAVAILABLE;
     return NextResponse.json(
       {
-        code:
-          outcome.code === "expired" ? API_ERROR_CODES.PREVIEW_EXPIRED : API_ERROR_CODES.FORBIDDEN,
+        code,
         message: outcome.message,
+        audit: outcome.audit,
       },
-      { status: outcome.code === "expired" ? 409 : 403, headers: { "Cache-Control": "no-store" } },
+      { status, headers: { "Cache-Control": "no-store" } },
     );
   }
 

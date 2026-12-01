@@ -2,6 +2,9 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
+import { GitLabApiError, GitLabClient } from "@/lib/gitlab/client";
+import { publishRealtimeEvent } from "@/lib/realtime/events";
+import { resolveActiveSecretKey } from "@/lib/services/monitoring";
 
 export const variableEntrySchema = z.object({
   key: z
@@ -137,12 +140,18 @@ export function createActionPreview(params: {
   return record;
 }
 
-export function executeConfirmedAction(params: {
+export async function executeConfirmedAction(params: {
   userId: number;
   confirmationToken: string;
-}):
+}): Promise<
   | { ok: true; deduplicated: boolean; audit: ActionAuditRecord }
-  | { ok: false; code: "expired" | "forbidden"; message: string } {
+  | {
+      ok: false;
+      code: "expired" | "forbidden" | "upstream_error";
+      message: string;
+      audit?: ActionAuditRecord;
+    }
+> {
   const tokenDigest = crypto.createHash("sha256").update(params.confirmationToken).digest("hex");
   const db = getDb();
 
@@ -216,14 +225,156 @@ export function executeConfirmedAction(params: {
   const now = new Date().toISOString();
   // Store ONLY variable keys, NEVER variable values!
   const variableKeys = preview.variables.map((v) => v.key);
-  const createdPipelineId =
-    preview.action === "create"
-      ? 4822 + Math.floor(Math.random() * 50)
-      : (preview.pipelineId ?? 4821);
-  const outcome = config.DEMO_MODE ? "accepted" : "accepted";
-  const message = config.DEMO_MODE
-    ? "GitLab 已接受（演示模式）"
-    : "GitLab accepted the action request";
+
+  let resultingPipelineId: number | null = preview.pipelineId ?? null;
+  let actualSha: string | null = preview.previewSha;
+  let outcome = "accepted";
+  let message = "GitLab 已接受（演示模式）";
+  let failureCode: "forbidden" | "upstream_error" | null = null;
+
+  if (config.DEMO_MODE) {
+    resultingPipelineId =
+      preview.action === "create"
+        ? 4822 + Math.floor(Math.random() * 50)
+        : (preview.pipelineId ?? 4821);
+  } else {
+    const token = resolveActiveSecretKey();
+    if (!token) {
+      outcome = "rejected";
+      message = "No GitLab access token is configured for live pipeline actions";
+      failureCode = "forbidden";
+    } else {
+      const client = new GitLabClient({
+        baseUrl: config.GITLAB_BASE_URL,
+        token,
+        maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+      });
+      const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+
+      try {
+        if (preview.action === "create") {
+          const created = await client.createPipeline(
+            preview.projectId,
+            preview.ref,
+            preview.variables,
+          );
+          resultingPipelineId = created.id;
+          actualSha = created.sha || preview.previewSha;
+          message = `GitLab created pipeline #${created.id}`;
+
+          db.prepare(
+            `INSERT INTO pipelines (
+               instance_id, project_id, pipeline_id, ref, sha, status, source, web_url,
+               created_at, updated_at, duration_seconds
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+               status = excluded.status,
+               updated_at = excluded.updated_at`,
+          ).run(
+            instanceId,
+            preview.projectId,
+            created.id,
+            created.ref ?? preview.ref,
+            created.sha ?? "",
+            created.status ?? "pending",
+            created.source ?? "api",
+            created.web_url ?? null,
+            created.created_at ?? now,
+            created.updated_at ?? now,
+            created.duration ?? null,
+          );
+          publishRealtimeEvent({
+            type: "pipeline.updated",
+            projectId: preview.projectId,
+            pipelineId: created.id,
+            status: created.status ?? "pending",
+          });
+        } else if (preview.action === "retry") {
+          if (!preview.pipelineId) {
+            throw new GitLabApiError("upstream_error", "Missing pipelineId for retry action");
+          }
+          const retried = await client.retryPipeline(preview.projectId, preview.pipelineId);
+          resultingPipelineId = retried.id;
+          actualSha = retried.sha || preview.previewSha;
+          message = `GitLab retried pipeline #${retried.id}`;
+
+          db.prepare(
+            `UPDATE pipelines SET status = ?, updated_at = ?
+             WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?`,
+          ).run(
+            retried.status ?? "pending",
+            retried.updated_at ?? now,
+            instanceId,
+            preview.projectId,
+            retried.id,
+          );
+          publishRealtimeEvent({
+            type: "pipeline.updated",
+            projectId: preview.projectId,
+            pipelineId: retried.id,
+            status: retried.status ?? "pending",
+          });
+        } else if (preview.action === "cancel") {
+          if (!preview.pipelineId) {
+            throw new GitLabApiError("upstream_error", "Missing pipelineId for cancel action");
+          }
+          const canceled = await client.cancelPipeline(preview.projectId, preview.pipelineId);
+          resultingPipelineId = canceled.id;
+          actualSha = canceled.sha || preview.previewSha;
+          message = `GitLab canceled pipeline #${canceled.id}`;
+
+          db.prepare(
+            `UPDATE pipelines SET status = ?, updated_at = ?
+             WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?`,
+          ).run(
+            canceled.status ?? "canceled",
+            canceled.updated_at ?? now,
+            instanceId,
+            preview.projectId,
+            canceled.id,
+          );
+          publishRealtimeEvent({
+            type: "pipeline.updated",
+            projectId: preview.projectId,
+            pipelineId: canceled.id,
+            status: canceled.status ?? "canceled",
+          });
+        } else if (preview.action === "play") {
+          if (!preview.jobId) {
+            throw new GitLabApiError("upstream_error", "Missing jobId for manual play action");
+          }
+          const played = await client.playJob(preview.projectId, preview.jobId, preview.variables);
+          resultingPipelineId = played.pipeline?.id ?? preview.pipelineId ?? null;
+          message = `GitLab started manual job ${played.name} (#${played.id})`;
+
+          db.prepare(
+            `UPDATE jobs SET status = ?, updated_at = ?
+             WHERE instance_id = ? AND project_id = ? AND job_id = ?`,
+          ).run(played.status ?? "pending", now, instanceId, preview.projectId, played.id);
+          publishRealtimeEvent({
+            type: "job.updated",
+            projectId: preview.projectId,
+            pipelineId: resultingPipelineId ?? undefined,
+            jobId: played.id,
+            status: played.status ?? "pending",
+          });
+        }
+      } catch (err) {
+        if (err instanceof GitLabApiError) {
+          outcome = err.kind === "network_error" ? "needs_verification" : "rejected";
+          message = err.message;
+          failureCode =
+            err.kind === "forbidden" || err.kind === "invalid_credentials"
+              ? "forbidden"
+              : "upstream_error";
+        } else {
+          outcome = "needs_verification";
+          message = err instanceof Error ? err.message : "Unexpected error calling GitLab";
+          failureCode = "upstream_error";
+        }
+      }
+    }
+  }
 
   db.prepare(
     `INSERT INTO action_audit (
@@ -237,33 +388,44 @@ export function executeConfirmedAction(params: {
     preview.projectId,
     preview.ref,
     preview.action,
-    createdPipelineId,
+    resultingPipelineId,
     preview.jobId ?? null,
     preview.previewSha,
-    preview.previewSha,
+    actualSha,
     JSON.stringify(variableKeys),
     outcome,
     message,
     now,
   );
 
+  const auditRecord: ActionAuditRecord = {
+    id: auditId,
+    action: preview.action,
+    projectId: preview.projectId,
+    ref: preview.ref,
+    pipelineId: resultingPipelineId,
+    jobId: preview.jobId ?? null,
+    previewSha: preview.previewSha,
+    actualSha,
+    variableKeys,
+    outcome,
+    message,
+    createdAt: now,
+  };
+
+  if (failureCode) {
+    return {
+      ok: false,
+      code: failureCode,
+      message,
+      audit: auditRecord,
+    };
+  }
+
   return {
     ok: true,
     deduplicated: false,
-    audit: {
-      id: auditId,
-      action: preview.action,
-      projectId: preview.projectId,
-      ref: preview.ref,
-      pipelineId: createdPipelineId,
-      jobId: preview.jobId ?? null,
-      previewSha: preview.previewSha,
-      actualSha: preview.previewSha,
-      variableKeys,
-      outcome,
-      message,
-      createdAt: now,
-    },
+    audit: auditRecord,
   };
 }
 
