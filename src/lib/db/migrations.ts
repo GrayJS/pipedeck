@@ -181,6 +181,14 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    name: "ci_config_path_and_actor_audit",
+    sql: `
+      ALTER TABLE projects ADD COLUMN ci_config_path TEXT;
+      ALTER TABLE action_audit ADD COLUMN gitlab_username TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): number {

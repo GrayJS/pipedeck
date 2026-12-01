@@ -46,7 +46,7 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
     process.env.DEMO_MODE = "true";
     resetConfigCacheForTest();
 
-    const preview = createActionPreview({
+    const preview = await createActionPreview({
       userId: 7,
       username: "lin",
       action: "create",
@@ -75,19 +75,28 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
     expect(rawRows).toHaveLength(1);
   });
 
-  it("calls real GitLab write APIs when DEMO_MODE=false and rejects read-only 403 tokens", async () => {
-    const calls: Array<{ method: string; url: string; body: string }> = [];
+  it("calls real GitLab write APIs with per-user OAuth Bearer token, detects commit drift, and rejects 403 tokens", async () => {
+    const calls: Array<{ method: string; url: string; auth: string }> = [];
+    let currentBranchSha = "realsha123456";
     const server = http.createServer((req, res) => {
-      let body = "";
-      req.on("data", (chunk) => {
-        body += chunk;
-      });
+      req.resume();
       req.on("end", () => {
-        calls.push({ method: req.method ?? "", url: req.url ?? "", body });
-        const token = req.headers["private-token"];
-        if (token === "glpat-readonly") {
+        const auth = String(req.headers.authorization || req.headers["private-token"] || "");
+        calls.push({ method: req.method ?? "", url: req.url ?? "", auth });
+        if (auth === "glpat-readonly") {
           res.writeHead(403, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ message: "403 Forbidden - insufficient_scope" }));
+          return;
+        }
+        if (req.method === "GET" && req.url === "/api/v4/projects/101/repository/branches/main") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              name: "main",
+              protected: true,
+              commit: { id: currentBranchSha, title: "feat: release v0.1.1" },
+            }),
+          );
           return;
         }
         if (req.method === "POST" && req.url === "/api/v4/projects/101/pipeline") {
@@ -96,7 +105,7 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
             JSON.stringify({
               id: 99001,
               ref: "main",
-              sha: "realsha123456",
+              sha: currentBranchSha,
               status: "pending",
               source: "api",
               created_at: "2026-12-01T00:00:00Z",
@@ -147,38 +156,77 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
       ).run(instanceId, now);
 
       // Out-of-scope project must be rejected at preview time
-      expect(() =>
+      await expect(
         createActionPreview({
-          userId: 1,
-          username: "ops",
+          userId: 42,
+          username: "alice",
+          accessToken: "gloauth-alice",
           action: "create",
           projectId: 999,
           ref: "main",
           variables: [],
         }),
-      ).toThrow(/active monitoring scope/);
+      ).rejects.toThrow(/active monitoring scope/);
 
-      const createPreview = createActionPreview({
-        userId: 1,
-        username: "ops",
+      const createPreview = await createActionPreview({
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
         action: "create",
         projectId: 101,
         ref: "main",
         variables: [{ key: "DEPLOY_TAG", value: "v0.1.0-secret" }],
       });
       expect(createPreview.projectPath).toBe("GrayJS/pipedeck-test");
+      expect(createPreview.previewSha).toBe("realsha123456");
+
       const created = await executeConfirmedAction({
-        userId: 1,
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
         confirmationToken: createPreview.token,
       });
       expect(created.ok).toBe(true);
       if (!created.ok) return;
       expect(created.audit.pipelineId).toBe(99001);
+      expect(created.audit.username).toBe("alice");
       expect(created.audit.actualSha).toBe("realsha123456");
+      expect(
+        calls.some(
+          (c) =>
+            c.method === "POST" &&
+            c.url === "/api/v4/projects/101/pipeline" &&
+            c.auth === "Bearer gloauth-alice",
+        ),
+      ).toBe(true);
 
-      const playPreview = createActionPreview({
-        userId: 1,
-        username: "ops",
+      // If branch HEAD moves between preview and execute -> must abort with conflict!
+      const driftPreview = await createActionPreview({
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
+        action: "create",
+        projectId: 101,
+        ref: "main",
+        variables: [],
+      });
+      currentBranchSha = "newersha999999";
+      const drifted = await executeConfirmedAction({
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
+        confirmationToken: driftPreview.token,
+      });
+      expect(drifted.ok).toBe(false);
+      if (drifted.ok) return;
+      expect(drifted.code).toBe("conflict");
+      expect(drifted.audit?.outcome).toBe("rejected");
+
+      // Play manual job
+      const playPreview = await createActionPreview({
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
         action: "play",
         projectId: 101,
         ref: "main",
@@ -187,18 +235,16 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
         variables: [],
       });
       const played = await executeConfirmedAction({
-        userId: 1,
+        userId: 42,
+        username: "alice",
+        accessToken: "gloauth-alice",
         confirmationToken: playPreview.token,
       });
       expect(played.ok).toBe(true);
-      expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-        "POST /api/v4/projects/101/pipeline",
-        "POST /api/v4/projects/101/jobs/555/play",
-      ]);
 
-      // Switch to read-only token -> GitLab returns 403 -> must fail & audit as rejected
+      // Read-only fallback token -> GitLab returns 403 -> must fail & audit as rejected
       fs.writeFileSync(secretFile, "glpat-readonly", "utf8");
-      const roPreview = createActionPreview({
+      const roPreview = await createActionPreview({
         userId: 1,
         username: "ops",
         action: "play",
@@ -210,6 +256,7 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
       });
       const rejected = await executeConfirmedAction({
         userId: 1,
+        username: "ops",
         confirmationToken: roPreview.token,
       });
       expect(rejected.ok).toBe(false);

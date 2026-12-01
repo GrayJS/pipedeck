@@ -411,14 +411,15 @@ export async function saveMonitoringSettings(params: {
     const upsertProject = db.prepare(
       `INSERT INTO projects (
          instance_id, project_id, name, path_with_namespace, namespace_name,
-         default_branch, web_url, access_status, last_verified_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+         default_branch, web_url, ci_config_path, access_status, last_verified_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
        ON CONFLICT(instance_id, project_id) DO UPDATE SET
          name = excluded.name,
          path_with_namespace = excluded.path_with_namespace,
          namespace_name = excluded.namespace_name,
          default_branch = excluded.default_branch,
          web_url = excluded.web_url,
+         ci_config_path = excluded.ci_config_path,
          access_status = 'active',
          last_verified_at = excluded.last_verified_at,
          updated_at = excluded.updated_at`,
@@ -433,6 +434,7 @@ export async function saveMonitoringSettings(params: {
         proj.namespace?.full_path ?? proj.namespace?.name ?? "",
         proj.default_branch ?? null,
         proj.web_url ?? null,
+        proj.ci_config_path ?? null,
         now,
         now,
       );

@@ -62,6 +62,7 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
+  const [ciFilter, setCiFilter] = useState("all");
   const [status, setStatus] = useState("all");
   const [showHidden, setShowHidden] = useState(false);
   const [expandAttention, setExpandAttention] = useState(false);
@@ -132,7 +133,7 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
     }
   }
 
-  const visibleBase = useMemo(() => {
+  const ciBase = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (!showHidden && hiddenIds.includes(item.projectId)) return false;
@@ -147,6 +148,21 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
       return true;
     });
   }, [items, query, group, showHidden, hiddenIds]);
+
+  const ciCounts = useMemo(() => {
+    const counts = { all: ciBase.length, configured: 0, missing: 0, unknown: 0 };
+    for (const item of ciBase) {
+      if (item.ciConfigStatus === "configured") counts.configured += 1;
+      else if (item.ciConfigStatus === "missing") counts.missing += 1;
+      else counts.unknown += 1;
+    }
+    return counts;
+  }, [ciBase]);
+
+  const visibleBase = useMemo(() => {
+    if (ciFilter === "all") return ciBase;
+    return ciBase.filter((item) => item.ciConfigStatus === ciFilter);
+  }, [ciBase, ciFilter]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: visibleBase.length };
@@ -384,6 +400,21 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
               options={[
                 { value: "all", label: t("overview.allGroups") },
                 ...groups.map((g) => ({ value: g, label: g })),
+              ]}
+            />
+            <PdSelect
+              className="w-full sm:w-48"
+              ariaLabel={t("overview.colCiConfig")}
+              value={ciFilter}
+              onChange={setCiFilter}
+              options={[
+                { value: "all", label: `${t("overview.ciAll")} (${ciCounts.all})` },
+                {
+                  value: "configured",
+                  label: `${t("overview.ciConfigured")} (${ciCounts.configured})`,
+                },
+                { value: "missing", label: `${t("overview.ciMissing")} (${ciCounts.missing})` },
+                { value: "unknown", label: `${t("overview.ciUnknown")} (${ciCounts.unknown})` },
               ]}
             />
           </div>

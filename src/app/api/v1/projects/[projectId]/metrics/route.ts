@@ -19,7 +19,7 @@ export async function GET(
 
   const url = new URL(request.url);
   const rawDays = Number.parseInt(url.searchParams.get("days") ?? "7", 10);
-  const days: 7 | 30 = rawDays === 30 ? 30 : 7;
+  const days: 7 | 30 | 90 = rawDays === 90 ? 90 : rawDays === 30 ? 30 : 7;
   const ref = url.searchParams.get("ref") ?? "all";
 
   const metrics = getProjectMetrics(pid, days, ref);

@@ -514,6 +514,7 @@ export function OperationsBoard({
                 }}
               >
                 <th className="px-4 py-2.5">Time</th>
+                <th className="px-4 py-2.5">Operator</th>
                 <th className="px-4 py-2.5">Action</th>
                 <th className="px-4 py-2.5">Target</th>
                 <th className="px-4 py-2.5">Variables</th>
@@ -529,6 +530,9 @@ export function OperationsBoard({
                 >
                   <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
                     {formatDateTime(row.createdAt)}
+                  </td>
+                  <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
+                    {row.username ? `@${row.username}` : "—"}
                   </td>
                   <td className="mono px-4 py-2.5">{row.action}</td>
                   <td className="mono px-4 py-2.5">

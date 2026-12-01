@@ -379,10 +379,7 @@ export function listOverviewProjects(filters?: {
         sha: r.sha,
         status: r.status ?? "none",
         updatedAt: r.updated_at,
-        ciConfigStatus:
-          r.ci_config_status === "unknown" && r.pipeline_id !== null
-            ? "configured"
-            : r.ci_config_status,
+        ciConfigStatus: r.ci_config_status,
         stages,
       };
     });

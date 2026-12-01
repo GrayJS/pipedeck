@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { AppShell } from "@/components/app-shell";
+import { getCurrentOperator, isGitLabOAuthConfigured } from "@/lib/auth/oauth";
 import { getConfig } from "@/lib/config";
 import packageJson from "../../package.json";
 import "./globals.css";
@@ -20,6 +21,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     cookieStore.get("pipedeck-theme")?.value === "light" ? "light" : "dark";
   const config = getConfig();
   const instanceHost = new URL(config.GITLAB_BASE_URL).host;
+  const operator = await getCurrentOperator();
+  const oauthEnabled = isGitLabOAuthConfigured();
 
   return (
     <html lang={locale} data-theme={initialTheme}>
@@ -30,6 +33,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             demoMode={config.DEMO_MODE}
             initialTheme={initialTheme}
             appVersion={`v${packageJson.version}`}
+            operatorUsername={operator.username}
+            oauthEnabled={oauthEnabled}
           >
             {children}
           </AppShell>

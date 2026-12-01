@@ -150,7 +150,8 @@ function DemoMetricsView({ search }: { search: string }) {
   const t = useTranslations();
   const params = new URLSearchParams(search);
   const projectId = Number.parseInt(params.get("projectId") ?? "101", 10) || 101;
-  const days: 7 | 30 = params.get("days") === "30" ? 30 : 7;
+  const days: 7 | 30 | 90 =
+    params.get("days") === "90" ? 90 : params.get("days") === "30" ? 30 : 7;
   const metrics = getDemoMetrics(projectId, days);
 
   return (

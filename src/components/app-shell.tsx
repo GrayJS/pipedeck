@@ -29,6 +29,8 @@ interface AppShellProps {
   demoMode: boolean;
   initialTheme: "dark" | "light";
   appVersion: string;
+  operatorUsername?: string | null;
+  oauthEnabled?: boolean;
 }
 
 export function AppShell({
@@ -37,6 +39,8 @@ export function AppShell({
   demoMode,
   initialTheme,
   appVersion,
+  operatorUsername = null,
+  oauthEnabled = false,
 }: AppShellProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -274,6 +278,44 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {oauthEnabled &&
+              (operatorUsername ? (
+                <div
+                  className="hidden h-10 items-center gap-2 rounded-md border px-2.5 text-[12px] sm:inline-flex md:h-11"
+                  style={{
+                    background: "var(--surface)",
+                    borderColor: "var(--border)",
+                    color: "var(--text-2)",
+                  }}
+                >
+                  <span className="mono font-medium" style={{ color: "var(--text)" }}>
+                    @{operatorUsername}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/v1/auth/gitlab/logout", { method: "POST" });
+                      router.refresh();
+                    }}
+                    className="text-[11.5px] hover:underline"
+                    style={{ color: "var(--text-3)" }}
+                  >
+                    {locale === "zh-CN" ? "退出" : "Sign out"}
+                  </button>
+                </div>
+              ) : (
+                <a
+                  href="/api/v1/auth/gitlab/login"
+                  className="pd-btn hidden h-10 items-center rounded-md border px-3 text-[12.5px] font-medium sm:inline-flex md:h-11"
+                  style={{
+                    background: "var(--primary-soft)",
+                    borderColor: "var(--primary-bd)",
+                    color: "var(--primary-ink)",
+                  }}
+                >
+                  {locale === "zh-CN" ? "GitLab 登录" : "Sign in"}
+                </a>
+              ))}
             <NotificationPopover />
             <button
               type="button"

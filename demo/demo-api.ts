@@ -285,7 +285,7 @@ export function getDemoPipelineDetail(projectId: number, pipelineId: number): Pi
   };
 }
 
-export function getDemoMetrics(projectId: number, days: 7 | 30): ProjectMetricsView {
+export function getDemoMetrics(projectId: number, days: 7 | 30 | 90): ProjectMetricsView {
   const proj = DEMO_PROJECTS.find((p) => p.projectId === projectId) ?? DEMO_PROJECTS[0];
   const daily = Array.from({ length: days }, (_, idx) => {
     const d = new Date(Date.UTC(2026, 10, 26 - (days - 1 - idx)));
@@ -362,6 +362,7 @@ let demoAudit: ActionAuditRecord[] = [
     id: "audit-1",
     action: "create",
     projectId: 101,
+    username: "lin",
     ref: "main",
     pipelineId: 4821,
     jobId: null,
@@ -376,6 +377,7 @@ let demoAudit: ActionAuditRecord[] = [
     id: "audit-2",
     action: "retry",
     projectId: 103,
+    username: "lin",
     ref: "develop",
     pipelineId: 4811,
     jobId: null,
@@ -553,6 +555,7 @@ export function installDemoRuntime() {
         id: `audit-${demoAudit.length + 1}`,
         action: "create",
         projectId: 101,
+        username: "lin",
         ref: "main",
         pipelineId: 4822 + demoAudit.length,
         jobId: null,

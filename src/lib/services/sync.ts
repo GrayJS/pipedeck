@@ -33,7 +33,9 @@ export async function syncProjectIncremental(
   client: GitLabClient,
   instanceId: string,
   projectId: number,
+  options?: { forceCiCheck?: boolean },
 ): Promise<{ updatedCount: number }> {
+  const config = getConfig();
   const db = getDb();
   const state = db
     .prepare("SELECT checkpoint_at FROM sync_state WHERE instance_id = ? AND project_id = ?")
@@ -43,13 +45,26 @@ export async function syncProjectIncremental(
   const windowEnd = new Date(nowMs - 30_000).toISOString();
   const isBaseline = !state?.checkpoint_at;
 
-  const pipelines = isBaseline
-    ? await client.listProjectPipelines(projectId, { perPage: 10, maxPages: 1 })
-    : await client.listProjectPipelines(projectId, {
-        updatedAfter: new Date(Date.parse(state.checkpoint_at!) - 120_000).toISOString(),
-        perPage: 50,
-        maxPages: 10,
-      });
+  let pipelines;
+  if (isBaseline) {
+    const baselineSince = new Date(
+      nowMs - config.GITLAB_BASELINE_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    pipelines = await client.listProjectPipelines(projectId, {
+      updatedAfter: baselineSince,
+      perPage: 50,
+      maxPages: 4,
+    });
+    if (pipelines.length === 0) {
+      pipelines = await client.listProjectPipelines(projectId, { perPage: 10, maxPages: 1 });
+    }
+  } else {
+    pipelines = await client.listProjectPipelines(projectId, {
+      updatedAfter: new Date(Date.parse(state.checkpoint_at!) - 120_000).toISOString(),
+      perPage: 50,
+      maxPages: 10,
+    });
+  }
 
   let updatedCount = 0;
   const nowIso = new Date().toISOString();
@@ -128,26 +143,28 @@ export async function syncProjectIncremental(
     throw err;
   }
 
-  // Update projects.ci_config_status accurately
+  // Verify actual CI config file on default branch (never blindly assume configured from historical pipelines)
   const projMeta = db
     .prepare(
-      "SELECT default_branch, ci_config_status FROM projects WHERE instance_id = ? AND project_id = ?",
+      "SELECT default_branch, ci_config_path, ci_config_status FROM projects WHERE instance_id = ? AND project_id = ?",
     )
     .get(instanceId, projectId) as
-    { default_branch: string | null; ci_config_status: string } | undefined;
+    | { default_branch: string | null; ci_config_path: string | null; ci_config_status: string }
+    | undefined;
 
-  if (projMeta) {
-    if (pipelines.length > 0 && projMeta.ci_config_status !== "configured") {
+  if (
+    projMeta &&
+    (isBaseline || options?.forceCiCheck || projMeta.ci_config_status === "unknown")
+  ) {
+    const detected = await client.checkCiConfigStatus(
+      projectId,
+      projMeta.default_branch,
+      projMeta.ci_config_path,
+    );
+    if (detected !== projMeta.ci_config_status) {
       db.prepare(
-        "UPDATE projects SET ci_config_status = 'configured', updated_at = ? WHERE instance_id = ? AND project_id = ?",
-      ).run(nowIso, instanceId, projectId);
-    } else if (pipelines.length === 0 && (isBaseline || projMeta.ci_config_status === "unknown")) {
-      const detected = await client.checkCiConfigStatus(projectId, projMeta.default_branch);
-      if (detected !== projMeta.ci_config_status) {
-        db.prepare(
-          "UPDATE projects SET ci_config_status = ?, updated_at = ? WHERE instance_id = ? AND project_id = ?",
-        ).run(detected, nowIso, instanceId, projectId);
-      }
+        "UPDATE projects SET ci_config_status = ?, updated_at = ? WHERE instance_id = ? AND project_id = ?",
+      ).run(detected, nowIso, instanceId, projectId);
     }
   }
 
@@ -232,7 +249,9 @@ export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise
 
   for (const proj of activeProjects) {
     try {
-      const { updatedCount } = await syncProjectIncremental(client, instanceId, proj.project_id);
+      const { updatedCount } = await syncProjectIncremental(client, instanceId, proj.project_id, {
+        forceCiCheck: triggerType === "manual",
+      });
       projectsChecked += 1;
       pipelinesUpdated += updatedCount;
     } catch (err) {

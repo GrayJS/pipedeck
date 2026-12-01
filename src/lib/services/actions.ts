@@ -48,6 +48,7 @@ export interface ActionAuditRecord {
   id: string;
   action: string;
   projectId: number;
+  username: string | null;
   ref: string | null;
   pipelineId: number | null;
   jobId: number | null;
@@ -96,16 +97,17 @@ export function validateVariableList(
   return { ok: true };
 }
 
-export function createActionPreview(params: {
+export async function createActionPreview(params: {
   userId: number;
   username: string;
+  accessToken?: string | null;
   action: "create" | "retry" | "cancel" | "play";
   projectId: number;
   ref: string;
   pipelineId?: number;
   jobId?: number;
   variables: Array<{ key: string; value: string }>;
-}): PreviewRecord {
+}): Promise<PreviewRecord> {
   const validation = validateVariableList(params.variables);
   if (!validation.ok) {
     throw new Error(validation.message);
@@ -116,6 +118,7 @@ export function createActionPreview(params: {
     params.projectId === 101 ? "platform / api-gateway" : `project #${params.projectId}`;
   let previewSha = "6a18c2d";
   let commitTitle = "Update API health check";
+  let refProtected = params.ref === "main" || params.ref === "master";
 
   if (!config.DEMO_MODE) {
     const db = getDb();
@@ -147,6 +150,22 @@ export function createActionPreview(params: {
 
     previewSha = pl?.sha ?? "";
     commitTitle = pl?.commit_title ?? "";
+
+    const tokenForBranch = params.accessToken || resolveActiveSecretKey();
+    if (tokenForBranch && params.action === "create") {
+      const client = new GitLabClient({
+        baseUrl: config.GITLAB_BASE_URL,
+        token: tokenForBranch,
+        authMode: params.accessToken ? "bearer" : "private_token",
+        maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+      });
+      const head = await client.getBranchHead(params.projectId, params.ref);
+      if (head) {
+        previewSha = head.sha;
+        commitTitle = head.commitTitle || commitTitle;
+        refProtected = head.protected;
+      }
+    }
   }
 
   const token = crypto.randomBytes(24).toString("hex");
@@ -158,7 +177,7 @@ export function createActionPreview(params: {
     projectId: params.projectId,
     projectPath,
     ref: params.ref,
-    refProtected: params.ref === "main" || params.ref === "master",
+    refProtected,
     pipelineId: params.pipelineId,
     jobId: params.jobId,
     previewSha,
@@ -179,12 +198,14 @@ export function createActionPreview(params: {
 
 export async function executeConfirmedAction(params: {
   userId: number;
+  username?: string | null;
+  accessToken?: string | null;
   confirmationToken: string;
 }): Promise<
   | { ok: true; deduplicated: boolean; audit: ActionAuditRecord }
   | {
       ok: false;
-      code: "expired" | "forbidden" | "upstream_error";
+      code: "expired" | "forbidden" | "conflict" | "upstream_error";
       message: string;
       audit?: ActionAuditRecord;
     }
@@ -195,7 +216,7 @@ export async function executeConfirmedAction(params: {
   // Check if this confirmation token was already consumed -> idempotent replay returns original audit
   const existing = db
     .prepare(
-      `SELECT id, action, project_id, ref, pipeline_id, job_id, preview_sha, actual_sha,
+      `SELECT id, action, project_id, gitlab_username, ref, pipeline_id, job_id, preview_sha, actual_sha,
               variable_keys, outcome, message, created_at
        FROM action_audit WHERE token_digest = ? AND gitlab_user_id = ?`,
     )
@@ -204,6 +225,7 @@ export async function executeConfirmedAction(params: {
         id: string;
         action: string;
         project_id: number;
+        gitlab_username: string | null;
         ref: string | null;
         pipeline_id: number | null;
         job_id: number | null;
@@ -224,6 +246,7 @@ export async function executeConfirmedAction(params: {
         id: existing.id,
         action: existing.action,
         projectId: existing.project_id,
+        username: existing.gitlab_username,
         ref: existing.ref,
         pipelineId: existing.pipeline_id,
         jobId: existing.job_id,
@@ -267,7 +290,8 @@ export async function executeConfirmedAction(params: {
   let actualSha: string | null = preview.previewSha;
   let outcome = "accepted";
   let message = "GitLab 已接受（演示模式）";
-  let failureCode: "forbidden" | "upstream_error" | null = null;
+  let failureCode: "forbidden" | "conflict" | "upstream_error" | null = null;
+  const actorUsername = params.username || preview.username;
 
   if (config.DEMO_MODE) {
     resultingPipelineId =
@@ -275,57 +299,82 @@ export async function executeConfirmedAction(params: {
         ? 4822 + Math.floor(Math.random() * 50)
         : (preview.pipelineId ?? 4821);
   } else {
-    const token = resolveActiveSecretKey();
+    const oauthConfigured = Boolean(
+      config.GITLAB_OAUTH_CLIENT_ID && config.GITLAB_OAUTH_CLIENT_SECRET,
+    );
+    const useBearer = Boolean(params.accessToken);
+    const token = useBearer
+      ? params.accessToken!
+      : oauthConfigured
+        ? null
+        : resolveActiveSecretKey();
+
     if (!token) {
       outcome = "rejected";
-      message = "No GitLab access token is configured for live pipeline actions";
+      message = oauthConfigured
+        ? "GitLab OAuth sign-in is required to execute pipeline actions under your personal identity"
+        : "No GitLab access token is configured for live pipeline actions";
       failureCode = "forbidden";
     } else {
       const client = new GitLabClient({
         baseUrl: config.GITLAB_BASE_URL,
         token,
+        authMode: useBearer ? "bearer" : "private_token",
         maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
       });
       const instanceId = new URL(config.GITLAB_BASE_URL).origin;
 
       try {
         if (preview.action === "create") {
-          const created = await client.createPipeline(
-            preview.projectId,
-            preview.ref,
-            preview.variables,
-          );
-          resultingPipelineId = created.id;
-          actualSha = created.sha || preview.previewSha;
-          message = `GitLab created pipeline #${created.id}`;
+          // Re-verify live branch HEAD commit SHA before creating pipeline
+          if (preview.previewSha) {
+            const liveHead = await client.getBranchHead(preview.projectId, preview.ref);
+            if (liveHead && liveHead.sha !== preview.previewSha) {
+              actualSha = liveHead.sha;
+              outcome = "rejected";
+              message = `Branch ${preview.ref} commit changed (${preview.previewSha.slice(0, 7)} -> ${liveHead.sha.slice(0, 7)}); please preview again`;
+              failureCode = "conflict";
+            }
+          }
 
-          db.prepare(
-            `INSERT INTO pipelines (
-               instance_id, project_id, pipeline_id, ref, sha, status, source, web_url,
-               created_at, updated_at, duration_seconds
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
-               status = excluded.status,
-               updated_at = excluded.updated_at`,
-          ).run(
-            instanceId,
-            preview.projectId,
-            created.id,
-            created.ref ?? preview.ref,
-            created.sha ?? "",
-            created.status ?? "pending",
-            created.source ?? "api",
-            created.web_url ?? null,
-            created.created_at ?? now,
-            created.updated_at ?? now,
-            created.duration ?? null,
-          );
-          publishRealtimeEvent({
-            type: "pipeline.updated",
-            projectId: preview.projectId,
-            pipelineId: created.id,
-            status: created.status ?? "pending",
-          });
+          if (!failureCode) {
+            const created = await client.createPipeline(
+              preview.projectId,
+              preview.ref,
+              preview.variables,
+            );
+            resultingPipelineId = created.id;
+            actualSha = created.sha || preview.previewSha;
+            message = `GitLab created pipeline #${created.id}`;
+
+            db.prepare(
+              `INSERT INTO pipelines (
+                 instance_id, project_id, pipeline_id, ref, sha, status, source, web_url,
+                 created_at, updated_at, duration_seconds
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+                 status = excluded.status,
+                 updated_at = excluded.updated_at`,
+            ).run(
+              instanceId,
+              preview.projectId,
+              created.id,
+              created.ref ?? preview.ref,
+              created.sha ?? "",
+              created.status ?? "pending",
+              created.source ?? "api",
+              created.web_url ?? null,
+              created.created_at ?? now,
+              created.updated_at ?? now,
+              created.duration ?? null,
+            );
+            publishRealtimeEvent({
+              type: "pipeline.updated",
+              projectId: preview.projectId,
+              pipelineId: created.id,
+              status: created.status ?? "pending",
+            });
+          }
         } else if (preview.action === "retry") {
           if (!preview.pipelineId) {
             throw new GitLabApiError("upstream_error", "Missing pipelineId for retry action");
@@ -415,13 +464,14 @@ export async function executeConfirmedAction(params: {
 
   db.prepare(
     `INSERT INTO action_audit (
-       id, token_digest, gitlab_user_id, project_id, ref, action, pipeline_id, job_id,
+       id, token_digest, gitlab_user_id, gitlab_username, project_id, ref, action, pipeline_id, job_id,
        preview_sha, actual_sha, variable_keys, outcome, message, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     auditId,
     tokenDigest,
     params.userId,
+    actorUsername,
     preview.projectId,
     preview.ref,
     preview.action,
@@ -439,6 +489,7 @@ export async function executeConfirmedAction(params: {
     id: auditId,
     action: preview.action,
     projectId: preview.projectId,
+    username: actorUsername,
     ref: preview.ref,
     pipelineId: resultingPipelineId,
     jobId: preview.jobId ?? null,
@@ -466,21 +517,34 @@ export async function executeConfirmedAction(params: {
   };
 }
 
-export function listUserActionAudit(userId: number): ActionAuditRecord[] {
+export function listUserActionAudit(userId?: number): ActionAuditRecord[] {
   const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT id, action, project_id, ref, pipeline_id, job_id, preview_sha, actual_sha,
-              variable_keys, outcome, message, created_at
-       FROM action_audit
-       WHERE gitlab_user_id = ?
-       ORDER BY created_at DESC
-       LIMIT 30`,
-    )
-    .all(userId) as Array<{
+  const rows = (
+    userId !== undefined
+      ? db
+          .prepare(
+            `SELECT id, action, project_id, gitlab_username, ref, pipeline_id, job_id, preview_sha, actual_sha,
+                    variable_keys, outcome, message, created_at
+             FROM action_audit
+             WHERE gitlab_user_id = ?
+             ORDER BY created_at DESC
+             LIMIT 30`,
+          )
+          .all(userId)
+      : db
+          .prepare(
+            `SELECT id, action, project_id, gitlab_username, ref, pipeline_id, job_id, preview_sha, actual_sha,
+                    variable_keys, outcome, message, created_at
+             FROM action_audit
+             ORDER BY created_at DESC
+             LIMIT 30`,
+          )
+          .all()
+  ) as Array<{
     id: string;
     action: string;
     project_id: number;
+    gitlab_username: string | null;
     ref: string | null;
     pipeline_id: number | null;
     job_id: number | null;
@@ -498,6 +562,7 @@ export function listUserActionAudit(userId: number): ActionAuditRecord[] {
         id: "act_demo_1",
         action: "retry",
         projectId: 103,
+        username: "lin",
         ref: "develop",
         pipelineId: 4811,
         jobId: null,
@@ -512,6 +577,7 @@ export function listUserActionAudit(userId: number): ActionAuditRecord[] {
         id: "act_demo_2",
         action: "cancel",
         projectId: 104,
+        username: "lin",
         ref: "main",
         pipelineId: 4793,
         jobId: null,
@@ -526,6 +592,7 @@ export function listUserActionAudit(userId: number): ActionAuditRecord[] {
         id: "act_demo_3",
         action: "play",
         projectId: 101,
+        username: "lin",
         ref: "main",
         pipelineId: 4821,
         jobId: 904,
@@ -543,6 +610,7 @@ export function listUserActionAudit(userId: number): ActionAuditRecord[] {
     id: r.id,
     action: r.action,
     projectId: r.project_id,
+    username: r.gitlab_username,
     ref: r.ref,
     pipelineId: r.pipeline_id,
     jobId: r.job_id,

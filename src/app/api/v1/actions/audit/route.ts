@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
+import { getCurrentOperator } from "@/lib/auth/oauth";
 import { listUserActionAudit } from "@/lib/services/actions";
 
 export const dynamic = "force-dynamic";
 
-export function GET(): NextResponse {
-  return NextResponse.json(
-    { items: listUserActionAudit(1) },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET(): Promise<NextResponse> {
+  const operator = await getCurrentOperator();
+  const items = listUserActionAudit(operator.userId ?? undefined);
+  return NextResponse.json({ items }, { status: 200, headers: { "Cache-Control": "no-store" } });
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MetricsCharts } from "@/components/metrics-charts";
+import { ProjectQuerySelect } from "@/components/project-query-select";
 import { listOverviewProjects } from "@/lib/services/dashboard";
-import { getProjectMetrics } from "@/lib/services/metrics";
+import { getProjectMetrics, type MetricDaysWindow } from "@/lib/services/metrics";
 import { formatDateTime } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +22,11 @@ export default async function MetricsPage({
 }) {
   const t = await getTranslations();
   const sp = await searchParams;
-  const overview = listOverviewProjects();
+  const overview = listOverviewProjects({ includeAll: true });
   const defaultProjectId = overview.items[0]?.projectId ?? 101;
   const projectId =
     Number.parseInt(sp.projectId ?? String(defaultProjectId), 10) || defaultProjectId;
-  const days: 7 | 30 = sp.days === "30" ? 30 : 7;
+  const days: MetricDaysWindow = sp.days === "90" ? 90 : sp.days === "30" ? 30 : 7;
 
   const metrics = getProjectMetrics(projectId, days);
 
@@ -38,30 +39,34 @@ export default async function MetricsPage({
             {metrics?.projectPath ?? `#${projectId}`} · {metrics?.timeZone ?? "UTC"}
           </p>
         </div>
-        <div
-          className="inline-flex rounded-md border p-0.5"
-          style={{ background: "var(--bg)", borderColor: "var(--border)" }}
-        >
-          <Link
-            href={`/metrics?projectId=${projectId}&days=7`}
-            className="rounded px-3 py-1.5 text-[12.5px] font-medium transition-colors"
-            style={{
-              background: days === 7 ? "var(--surface-active)" : "transparent",
-              color: days === 7 ? "var(--text)" : "var(--text-2)",
-            }}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ProjectQuerySelect
+            basePath="/metrics"
+            currentProjectId={projectId}
+            extraQuery={`days=${days}`}
+            options={overview.items.map((p) => ({
+              projectId: p.projectId,
+              pathWithNamespace: p.pathWithNamespace,
+            }))}
+          />
+          <div
+            className="inline-flex rounded-md border p-0.5"
+            style={{ background: "var(--bg)", borderColor: "var(--border)" }}
           >
-            {t("metrics.days7")}
-          </Link>
-          <Link
-            href={`/metrics?projectId=${projectId}&days=30`}
-            className="rounded px-3 py-1.5 text-[12.5px] font-medium transition-colors"
-            style={{
-              background: days === 30 ? "var(--surface-active)" : "transparent",
-              color: days === 30 ? "var(--text)" : "var(--text-2)",
-            }}
-          >
-            {t("metrics.days30")}
-          </Link>
+            {([7, 30, 90] as const).map((d) => (
+              <Link
+                key={d}
+                href={`/metrics?projectId=${projectId}&days=${d}`}
+                className="rounded px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                style={{
+                  background: days === d ? "var(--surface-active)" : "transparent",
+                  color: days === d ? "var(--text)" : "var(--text-2)",
+                }}
+              >
+                {t(`metrics.days${d}`)}
+              </Link>
+            ))}
+          </div>
         </div>
       </header>
 

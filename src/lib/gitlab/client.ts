@@ -70,6 +70,7 @@ export interface GitLabJobSummary {
 export interface GitLabClientOptions {
   baseUrl: string;
   token: string;
+  authMode?: "private_token" | "bearer";
   timeoutMs?: number;
   maxConcurrency?: number;
 }
@@ -78,6 +79,7 @@ export class GitLabClient {
   private readonly apiBase: string;
   private readonly origin: string;
   private readonly token: string;
+  private readonly authMode: "private_token" | "bearer";
   private readonly timeoutMs: number;
   private readonly maxConcurrency: number;
   private inFlight = 0;
@@ -88,6 +90,7 @@ export class GitLabClient {
     this.apiBase = `${normalized}/api/v4`;
     this.origin = new URL(normalized).origin;
     this.token = options.token;
+    this.authMode = options.authMode ?? "private_token";
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.maxConcurrency = options.maxConcurrency ?? 4;
   }
@@ -126,9 +129,13 @@ export class GitLabClient {
 
     const method = options?.method ?? "GET";
     const headers: Record<string, string> = {
-      "PRIVATE-TOKEN": this.token,
       Accept: "application/json",
     };
+    if (this.authMode === "bearer") {
+      headers.Authorization = `Bearer ${this.token}`;
+    } else {
+      headers["PRIVATE-TOKEN"] = this.token;
+    }
     let serializedBody: string | undefined;
     if (options?.body !== undefined) {
       headers["Content-Type"] = "application/json";
@@ -331,6 +338,27 @@ export class GitLabClient {
         return "missing";
       }
       return "unknown";
+    }
+  }
+
+  async getBranchHead(
+    projectId: number,
+    ref: string,
+  ): Promise<{ sha: string; commitTitle: string; protected: boolean } | null> {
+    const encodedRef = encodeURIComponent(ref);
+    try {
+      const { data } = await this.requestJson<{
+        protected?: boolean;
+        commit?: { id?: string; title?: string };
+      }>(`/projects/${projectId}/repository/branches/${encodedRef}`);
+      if (!data.commit?.id) return null;
+      return {
+        sha: data.commit.id,
+        commitTitle: data.commit.title ?? "",
+        protected: Boolean(data.protected),
+      };
+    } catch {
+      return null;
     }
   }
 

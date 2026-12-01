@@ -8,10 +8,12 @@ export interface DailyMetricPoint {
   other: number;
 }
 
+export type MetricDaysWindow = 7 | 30 | 90;
+
 export interface ProjectMetricsView {
   projectId: number;
   projectPath: string;
-  days: 7 | 30;
+  days: MetricDaysWindow;
   ref: string;
   timeZone: string;
   totalRuns: number;
@@ -29,7 +31,7 @@ export interface ProjectMetricsView {
 export function computeMetricsFromRows(params: {
   projectId: number;
   projectPath: string;
-  days: 7 | 30;
+  days: MetricDaysWindow;
   ref: string;
   timeZone: string;
   rows: Array<{ status: string; duration_seconds: number | null; created_at: string }>;
@@ -95,7 +97,7 @@ export function computeMetricsFromRows(params: {
 
 export function getProjectMetrics(
   projectId: number,
-  days: 7 | 30 = 7,
+  days: MetricDaysWindow = 7,
   ref = "all",
 ): ProjectMetricsView | null {
   const config = getConfig();

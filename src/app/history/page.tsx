@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { ProjectQuerySelect } from "@/components/project-query-select";
 import { listOverviewProjects, listProjectPipelineHistory } from "@/lib/services/dashboard";
 import { formatDateTime } from "@/shared/format";
 
@@ -19,7 +20,7 @@ export default async function HistoryPage({
 }) {
   const t = await getTranslations();
   const sp = await searchParams;
-  const overview = listOverviewProjects();
+  const overview = listOverviewProjects({ includeAll: true });
   const defaultProjectId = overview.items[0]?.projectId ?? 101;
   const projectId =
     Number.parseInt(sp.projectId ?? String(defaultProjectId), 10) || defaultProjectId;
@@ -46,13 +47,23 @@ export default async function HistoryPage({
             {t("history.description")}
           </p>
         </div>
-        <Link
-          href="/metrics"
-          className="inline-flex h-9 items-center rounded-md border px-3 text-[13px] font-medium"
-          style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-        >
-          {t("nav.metrics")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ProjectQuerySelect
+            basePath="/history"
+            currentProjectId={projectId}
+            options={overview.items.map((p) => ({
+              projectId: p.projectId,
+              pathWithNamespace: p.pathWithNamespace,
+            }))}
+          />
+          <Link
+            href={`/metrics?projectId=${projectId}`}
+            className="inline-flex h-9 items-center rounded-md border px-3 text-[13px] font-medium"
+            style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
+          >
+            {t("nav.metrics")}
+          </Link>
+        </div>
       </header>
 
       <section
