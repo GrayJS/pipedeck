@@ -128,6 +128,8 @@ docker compose up -d --build
 | `GITLAB_JOB_TRACE_ENABLED` | `false` | 是否允许从 GitLab 实时拉取并脱敏展示 Job 日志。 |
 | `GITLAB_POLL_SECONDS` | `30` | 后台增量轮询间隔（秒）。 |
 | `DEFAULT_LOCALE` | `zh-CN` | 默认界面语言（`zh-CN` 或 `en`）。 |
+| `LOG_DIR` | `<DATA_DIR>/logs` | 日志文件目录；每日自动轮转并将前一天日志 gzip 压缩为 `.log.gz`。 |
+| `LOG_RETENTION_DAYS` | `14` | 压缩日志归档保留天数（1–365），超期自动清理以节省磁盘空间。 |
 | `DATA_DIR` | `~/.pipedeck/data`（Docker 内为 `/app/data`） | SQLite 数据库存储目录。 |
 
 完整配置项请参考 [`.env.example`](./.env.example)。

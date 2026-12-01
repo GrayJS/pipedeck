@@ -128,6 +128,8 @@ Health endpoints are available at `/healthz` (liveness) and `/readyz` (DB readin
 | `GITLAB_JOB_TRACE_ENABLED` | `false` | Enable live, sanitized Job Trace fetching from GitLab. |
 | `GITLAB_POLL_SECONDS` | `30` | Background incremental sync interval in seconds. |
 | `DEFAULT_LOCALE` | `zh-CN` | Default UI language (`zh-CN` or `en`). |
+| `LOG_DIR` | `<DATA_DIR>/logs` | Log file directory; automatically rotates daily and gzip-compresses previous-day logs into `.log.gz`. |
+| `LOG_RETENTION_DAYS` | `14` | Number of days to retain compressed `.log.gz` archives (1–365) before automatic pruning. |
 | `DATA_DIR` | `~/.pipedeck/data` (`/app/data` in Docker) | Directory for SQLite database storage. |
 
 See [`.env.example`](./.env.example) for the complete list of options.

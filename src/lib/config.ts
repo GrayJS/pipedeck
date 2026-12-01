@@ -34,6 +34,8 @@ const envSchema = z.object({
   DASHBOARD_TIME_ZONE: z.string().default("UTC"),
   DEFAULT_LOCALE: z.enum(["zh-CN", "en"]).default("zh-CN"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  LOG_DIR: z.string().optional(),
+  LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
   DATA_DIR: z
     .string()
     .optional()
@@ -42,6 +44,7 @@ const envSchema = z.object({
 
 export type AppConfig = z.infer<typeof envSchema> & {
   dbPath: string;
+  logDir: string;
 };
 
 let cachedConfig: AppConfig | null = null;
@@ -50,10 +53,14 @@ export function getConfig(): AppConfig {
   if (cachedConfig) return cachedConfig;
   const parsed = envSchema.parse(process.env);
   const resolvedDataDir = path.resolve(parsed.DATA_DIR);
+  const resolvedLogDir = parsed.LOG_DIR
+    ? path.resolve(parsed.LOG_DIR)
+    : path.join(resolvedDataDir, "logs");
   cachedConfig = {
     ...parsed,
     DATA_DIR: resolvedDataDir,
     dbPath: path.join(resolvedDataDir, "pipedeck.db"),
+    logDir: resolvedLogDir,
   };
   return cachedConfig;
 }
