@@ -6,9 +6,9 @@ import { DailyRotatingLogStream } from "@/lib/log-rotator";
 const level = process.env.LOG_LEVEL ?? "info";
 
 function resolveLogDir(): string {
-  if (process.env.LOG_DIR) return path.resolve(process.env.LOG_DIR);
+  if (process.env.LOG_DIR) return path.resolve(/*turbopackIgnore: true*/ process.env.LOG_DIR);
   const dataDir = process.env.DATA_DIR || path.join(os.homedir(), ".pipedeck", "data");
-  return path.join(path.resolve(dataDir), "logs");
+  return path.join(path.resolve(/*turbopackIgnore: true*/ dataDir), "logs");
 }
 
 function resolveRetentionDays(): number {
