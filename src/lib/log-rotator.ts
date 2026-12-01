@@ -87,9 +87,17 @@ export async function compressPreviousLogs(options: {
   }
 
   // Prune archived .log.gz files older than retentionDays
+  if (!fs.existsSync(logDir)) {
+    return { compressed, pruned };
+  }
   const todayMs = parseDateKeyUtcMs(todayKey);
   const retentionMs = Math.max(1, retentionDays) * 24 * 60 * 60 * 1000;
-  const refreshedEntries = fs.readdirSync(logDir);
+  let refreshedEntries: string[] = [];
+  try {
+    refreshedEntries = fs.readdirSync(logDir);
+  } catch {
+    return { compressed, pruned };
+  }
   for (const name of refreshedEntries) {
     const match = GZ_FILE_REGEX.exec(name);
     if (!match) continue;
@@ -114,7 +122,7 @@ export class DailyRotatingLogStream extends Writable {
   private readonly nowFn: () => Date;
   private currentDateKey: string | null = null;
   private currentFd: number | null = null;
-  private rotating = false;
+  private pendingRotation: Promise<{ compressed: string[]; pruned: string[] }> | null = null;
 
   constructor(options: {
     logDir: string;
@@ -155,20 +163,30 @@ export class DailyRotatingLogStream extends Writable {
     }
   }
 
-  private triggerCompression(todayKey: string): void {
-    if (this.rotating) return;
-    this.rotating = true;
-    void compressPreviousLogs({
+  private triggerCompression(
+    todayKey: string,
+  ): Promise<{ compressed: string[]; pruned: string[] }> {
+    if (this.pendingRotation) return this.pendingRotation;
+    const task = compressPreviousLogs({
       logDir: this.logDir,
       todayKey,
       retentionDays: this.retentionDays,
       timeZone: this.timeZone,
-    }).finally(() => {
-      this.rotating = false;
-    });
+    })
+      .catch(() => ({ compressed: [] as string[], pruned: [] as string[] }))
+      .finally(() => {
+        if (this.pendingRotation === task) {
+          this.pendingRotation = null;
+        }
+      });
+    this.pendingRotation = task;
+    return task;
   }
 
-  public rotateIfNeeded(): Promise<{ compressed: string[]; pruned: string[] }> {
+  public async rotateIfNeeded(): Promise<{ compressed: string[]; pruned: string[] }> {
+    if (this.pendingRotation) {
+      await this.pendingRotation;
+    }
     const todayKey = formatLogDateKey(this.nowFn(), this.timeZone);
     if (this.currentDateKey && this.currentDateKey < todayKey && this.currentFd !== null) {
       try {
@@ -179,12 +197,7 @@ export class DailyRotatingLogStream extends Writable {
       this.currentFd = null;
       this.currentDateKey = null;
     }
-    return compressPreviousLogs({
-      logDir: this.logDir,
-      todayKey,
-      retentionDays: this.retentionDays,
-      timeZone: this.timeZone,
-    });
+    return this.triggerCompression(todayKey);
   }
 
   override _write(
