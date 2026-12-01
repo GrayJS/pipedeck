@@ -48,13 +48,13 @@ GitLab Free and Self-Managed CE do not include a unified cross-project CI/CD Ope
 
 | View | What it does |
 | --- | --- |
-| **Overview (`/`)** | Cross-project pipeline matrix with Priority Attention cards (failed / running / manual), inline stage steppers, search, group & status filters, pin/hide preferences, and direct GitLab links. |
-| **History (`/history`)** | Filterable pipeline history per project (branch, status, trigger source, time range) with duration and commit metadata. |
-| **Pipeline Detail (`/detail`)** | Stage-by-stage job breakdown, inline sanitized Job Trace viewer (ANSI stripped + automatic secret masking `[MASKED]`), and 2-step preview & confirm controls for retry / cancel / manual play. |
-| **Operations (`/operations`)** | Safe pipeline trigger & action console with variable validation, 2-minute one-time preview tokens, idempotent execution, and full audit log (variable values are never persisted). |
-| **Metrics (`/metrics`)** | 7-day / 30-day pipeline volume, success rate, P50/P95 duration, and status breakdown charts. |
-| **Notifications (`/notifications`)** | Real-time failure, recovery, and manual-gate alerts with unread badge popover and filters. |
-| **Monitoring (`/monitoring`)** | Admin console to manage GitLab credentials (AES-256-GCM encrypted at rest) and mixed group/project monitoring targets with connectivity tests. |
+| **Overview (`/`)** | Full cross-project pipeline matrix (loads all synced projects with no 50-item cap), Priority Attention cards, inline stage steppers, search, group/status & **one-click CI config status filters** (`Configured` / `Missing CI config` / `Unknown`), pin/hide preferences, and direct GitLab links. Manual sync automatically re-discovers new repos in monitored groups/subgroups. |
+| **History (`/history`)** | Project-switchable, paginated pipeline history (branch, status, trigger source, duration, commit metadata). |
+| **Pipeline Detail (`/detail`)** | Stage-by-stage job breakdown (automatically fetches live jobs from GitLab on demand for older pipelines), inline sanitized Job Trace viewer (ANSI stripped, `[MASKED]` secrets, streaming 5 MiB cap), and 2-step preview & confirm controls for retry / cancel / manual play. |
+| **Operations (`/operations`)** | Safe pipeline action console with **GitLab OAuth 2.0 per-user identity**, `GITLAB_ACTION_TARGETS` project/branch/action allowlist, live branch Commit SHA re-check on confirm, 2-minute one-time preview tokens, idempotent execution, and `@username`-attributed audit log (variable values are never persisted). |
+| **Metrics (`/metrics`)** | Project-switchable **7 / 30 / 90-day** execution metrics (30-day baseline sync + automatic on-demand 90-day GitLab backfill), showing run volume, success rate, average duration, and status breakdown charts. |
+| **Notifications (`/notifications`)** | Real-time detection of failures, manual gates, **same-branch recoveries**, and **running timeouts**, with persisted subscription checkboxes synced with the topbar unread bell popover. |
+| **Monitoring (`/monitoring`)** | Admin console for AES-256-GCM encrypted GitLab credentials, mixed group/project monitoring targets, connectivity tests, and real default-branch + custom `ci_config_path` file verification. |
 
 ---
 
@@ -125,8 +125,12 @@ Health endpoints are available at `/healthz` (liveness) and `/readyz` (DB readin
 | `DASHBOARD_CONFIG_KEY_FILE` | *(unset)* | File path for the AES-256-GCM master key used to encrypt UI-entered secrets. |
 | `DASHBOARD_ORIGIN` | `http://127.0.0.1:3000` | Public origin serving PipeDeck (used for CSRF & OAuth verification). |
 | `DASHBOARD_SETTINGS_ADMIN_IDS` | *(empty)* | Comma-separated admin user IDs (GitLab OAuth or reverse-proxy header). Required on non-loopback production domains. |
+| `GITLAB_OAUTH_CLIENT_ID` / `SECRET` | *(unset)* | Optional: enables GitLab OAuth 2.0 sign-in so write actions run with each user's personal Bearer token and record `@username`. |
+| `GITLAB_ACTION_TARGETS` | *(unset)* | Optional JSON allowlist of `{ project, refs?, actions? }` rules; set to `[]` to disable all write actions (strict read-only mode). |
 | `GITLAB_JOB_TRACE_ENABLED` | `false` | Enable live, sanitized Job Trace fetching from GitLab. |
 | `GITLAB_POLL_SECONDS` | `30` | Background incremental sync interval in seconds. |
+| `GITLAB_BASELINE_DAYS` | `30` | Initial baseline sync history window in days for newly added projects (1–90). |
+| `PIPELINE_TIMEOUT_MINUTES` | `60` | Threshold in minutes before a running pipeline triggers a timeout notification (5–1440). |
 | `DEFAULT_LOCALE` | `zh-CN` | Default UI language (`zh-CN` or `en`). |
 | `LOG_DIR` | `<DATA_DIR>/logs` | Log file directory; automatically rotates daily and gzip-compresses previous-day logs into `.log.gz`. |
 | `LOG_RETENTION_DAYS` | `14` | Number of days to retain compressed `.log.gz` archives (1–365) before automatic pruning. |
