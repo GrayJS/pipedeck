@@ -27,7 +27,7 @@
 Explore all 7 views and the dual Dark/Light themes right in your browser — no installation required:
 
 - **Online Demo**: [https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/) (interactive static demo hosted on GitHub Pages with sample data)
-- **Releases**: [GitHub Releases (`v0.1.0`)](https://github.com/GrayJS/pipedeck/releases)
+- **Releases**: [GitHub Releases (`v0.1.1`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 
