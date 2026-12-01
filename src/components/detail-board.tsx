@@ -48,6 +48,18 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
   const [actionFeedback, setActionFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
+    const es = new EventSource("/api/v1/events");
+    const onUpdate = () => router.refresh();
+    es.addEventListener("pipeline.updated", onUpdate);
+    es.addEventListener("job.updated", onUpdate);
+    return () => {
+      es.removeEventListener("pipeline.updated", onUpdate);
+      es.removeEventListener("job.updated", onUpdate);
+      es.close();
+    };
+  }, [router]);
+
+  useEffect(() => {
     if (!selectedJob) return;
     let active = true;
     fetch(

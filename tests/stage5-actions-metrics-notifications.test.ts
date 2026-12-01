@@ -138,6 +138,26 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
       process.env.GITLAB_SECRET_KEY_FILE = secretFile;
       resetConfigCacheForTest();
 
+      const db = getDb();
+      const instanceId = `http://127.0.0.1:${addr.port}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO projects (instance_id, project_id, name, path_with_namespace, namespace_name, access_status, updated_at)
+         VALUES (?, 101, 'pipedeck-test', 'GrayJS/pipedeck-test', 'GrayJS', 'active', ?)`,
+      ).run(instanceId, now);
+
+      // Out-of-scope project must be rejected at preview time
+      expect(() =>
+        createActionPreview({
+          userId: 1,
+          username: "ops",
+          action: "create",
+          projectId: 999,
+          ref: "main",
+          variables: [],
+        }),
+      ).toThrow(/active monitoring scope/);
+
       const createPreview = createActionPreview({
         userId: 1,
         username: "ops",
@@ -146,6 +166,7 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
         ref: "main",
         variables: [{ key: "DEPLOY_TAG", value: "v0.1.0-secret" }],
       });
+      expect(createPreview.projectPath).toBe("GrayJS/pipedeck-test");
       const created = await executeConfirmedAction({
         userId: 1,
         confirmationToken: createPreview.token,

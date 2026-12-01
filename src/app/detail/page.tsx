@@ -31,5 +31,5 @@ export default async function DetailPage({
     );
   }
 
-  return <DetailBoard detail={detail} />;
+  return <DetailBoard key={`${detail.projectId}-${detail.pipelineId}`} detail={detail} />;
 }

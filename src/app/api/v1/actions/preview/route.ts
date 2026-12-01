@@ -7,6 +7,14 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<NextResponse> {
   const config = getConfig();
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(config.DASHBOARD_ORIGIN).origin) {
+    return NextResponse.json(
+      { code: API_ERROR_CODES.FORBIDDEN, message: "Cross-origin action request rejected" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const rawBody = await request.json().catch(() => null);
   const parsed = previewRequestSchema.safeParse(rawBody);
   if (!parsed.success) {

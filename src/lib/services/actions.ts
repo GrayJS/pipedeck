@@ -111,6 +111,44 @@ export function createActionPreview(params: {
     throw new Error(validation.message);
   }
 
+  const config = getConfig();
+  let projectPath =
+    params.projectId === 101 ? "platform / api-gateway" : `project #${params.projectId}`;
+  let previewSha = "6a18c2d";
+  let commitTitle = "Update API health check";
+
+  if (!config.DEMO_MODE) {
+    const db = getDb();
+    const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+    const proj = db
+      .prepare(
+        "SELECT path_with_namespace FROM projects WHERE instance_id = ? AND project_id = ? AND access_status = 'active'",
+      )
+      .get(instanceId, params.projectId) as { path_with_namespace: string } | undefined;
+
+    if (!proj) {
+      throw new Error("Project is not in active monitoring scope");
+    }
+    projectPath = proj.path_with_namespace;
+
+    const pl = params.pipelineId
+      ? (db
+          .prepare(
+            "SELECT sha, commit_title FROM pipelines WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?",
+          )
+          .get(instanceId, params.projectId, params.pipelineId) as
+          { sha: string; commit_title: string | null } | undefined)
+      : (db
+          .prepare(
+            "SELECT sha, commit_title FROM pipelines WHERE instance_id = ? AND project_id = ? AND ref = ? ORDER BY pipeline_id DESC LIMIT 1",
+          )
+          .get(instanceId, params.projectId, params.ref) as
+          { sha: string; commit_title: string | null } | undefined);
+
+    previewSha = pl?.sha ?? "";
+    commitTitle = pl?.commit_title ?? "";
+  }
+
   const token = crypto.randomBytes(24).toString("hex");
   const record: PreviewRecord = {
     token,
@@ -118,14 +156,13 @@ export function createActionPreview(params: {
     username: params.username,
     action: params.action,
     projectId: params.projectId,
-    projectPath:
-      params.projectId === 101 ? "platform / api-gateway" : `project #${params.projectId}`,
+    projectPath,
     ref: params.ref,
     refProtected: params.ref === "main" || params.ref === "master",
     pipelineId: params.pipelineId,
     jobId: params.jobId,
-    previewSha: "6a18c2d",
-    commitTitle: "Update API health check",
+    previewSha,
+    commitTitle,
     variables: params.variables,
     expiresAt: Date.now() + PREVIEW_TTL_MS,
   };

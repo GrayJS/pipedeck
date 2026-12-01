@@ -278,7 +278,9 @@ function DemoApp() {
       return <DetailBoard detail={getDemoPipelineDetail(projectId, pipelineId)} />;
     }
     if (pathname === "/metrics") return <DemoMetricsView search={search} />;
-    if (pathname === "/operations") return <OperationsBoard initialAudit={getInitialDemoAudit()} />;
+    if (pathname === "/operations") {
+      return <OperationsBoard projects={DEMO_PROJECTS} initialAudit={getInitialDemoAudit()} />;
+    }
     if (pathname === "/notifications") {
       return <NotificationsBoard initialItems={getInitialDemoNotifications()} />;
     }

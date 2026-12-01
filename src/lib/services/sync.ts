@@ -47,7 +47,6 @@ export async function syncProjectIncremental(
     ? await client.listProjectPipelines(projectId, { perPage: 10, maxPages: 1 })
     : await client.listProjectPipelines(projectId, {
         updatedAfter: new Date(Date.parse(state.checkpoint_at!) - 120_000).toISOString(),
-        updatedBefore: windowEnd,
         perPage: 50,
         maxPages: 10,
       });

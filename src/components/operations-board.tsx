@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Play, Plus, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { PdSelect } from "@/components/ui/select";
 import type { ActionAuditRecord, PreviewRecord } from "@/lib/services/actions";
+import type { ProjectOverviewItem } from "@/lib/services/dashboard";
 import { formatDateTime } from "@/shared/format";
 
 interface VarRow {
@@ -14,11 +15,22 @@ interface VarRow {
   value: string;
 }
 
-export function OperationsBoard({ initialAudit }: { initialAudit: ActionAuditRecord[] }) {
+export function OperationsBoard({
+  projects,
+  initialAudit,
+}: {
+  projects: ProjectOverviewItem[];
+  initialAudit: ActionAuditRecord[];
+}) {
   const t = useTranslations("operations");
+  const firstProject = projects[0];
   const [action, setAction] = useState<"create" | "retry" | "cancel" | "play">("create");
-  const [projectId, setProjectId] = useState(101);
-  const [ref, setRef] = useState("main");
+  const [projectId, setProjectId] = useState(firstProject?.projectId ?? 101);
+  const [ref, setRef] = useState(firstProject?.ref ?? "main");
+  const [pipelineIdInput, setPipelineIdInput] = useState(
+    firstProject?.pipelineId ? String(firstProject.pipelineId) : "",
+  );
+  const [jobIdInput, setJobIdInput] = useState("");
   const [variables, setVariables] = useState<VarRow[]>([
     { id: 1, key: "DEPLOY_ENV", value: "test" },
     { id: 2, key: "RUN_SMOKE_TESTS", value: "true" },
@@ -52,16 +64,28 @@ export function OperationsBoard({ initialAudit }: { initialAudit: ActionAuditRec
     setError("");
     setBusy(true);
     try {
+      const parsedPipelineId = Number.parseInt(pipelineIdInput.trim(), 10);
+      const parsedJobId = Number.parseInt(jobIdInput.trim(), 10);
       const res = await fetch("/api/v1/actions/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
           projectId,
-          ref,
+          ref: ref.trim() || "main",
+          pipelineId:
+            action !== "create" && Number.isFinite(parsedPipelineId) && parsedPipelineId > 0
+              ? parsedPipelineId
+              : undefined,
+          jobId:
+            action === "play" && Number.isFinite(parsedJobId) && parsedJobId > 0
+              ? parsedJobId
+              : undefined,
           variables:
-            action === "create"
-              ? variables.map(({ key, value }) => ({ key: key.trim(), value }))
+            action === "create" || action === "play"
+              ? variables
+                  .filter((v) => v.key.trim().length > 0)
+                  .map(({ key, value }) => ({ key: key.trim(), value }))
               : [],
         }),
       });
@@ -195,18 +219,24 @@ export function OperationsBoard({ initialAudit }: { initialAudit: ActionAuditRec
                   ariaLabel={t("project")}
                   value={String(projectId)}
                   onChange={(val) => {
-                    setProjectId(Number(val));
+                    const nextId = Number(val);
+                    setProjectId(nextId);
+                    const matched = projects.find((p) => p.projectId === nextId);
+                    if (matched) {
+                      setRef(matched.ref || "main");
+                      setPipelineIdInput(matched.pipelineId ? String(matched.pipelineId) : "");
+                    }
                     invalidatePreview();
                   }}
-                  options={[
-                    { value: "101", label: "platform / api-gateway", sublabel: "main · #4821" },
-                    {
-                      value: "102",
-                      label: "platform / release-agent",
-                      sublabel: "develop · #4818",
-                    },
-                    { value: "103", label: "platform / worker", sublabel: "develop · #4811" },
-                  ]}
+                  options={
+                    projects.length > 0
+                      ? projects.map((p) => ({
+                          value: String(p.projectId),
+                          label: p.pathWithNamespace,
+                          sublabel: p.pipelineId ? `${p.ref} · #${p.pipelineId}` : p.ref,
+                        }))
+                      : [{ value: String(projectId), label: `project #${projectId}` }]
+                  }
                 />
               </div>
               <div
@@ -214,21 +244,75 @@ export function OperationsBoard({ initialAudit }: { initialAudit: ActionAuditRec
                 style={{ color: "var(--text-2)" }}
               >
                 <span>{t("branch")}</span>
-                <PdSelect
-                  mono
-                  ariaLabel={t("branch")}
+                <input
+                  type="text"
                   value={ref}
-                  onChange={(val) => {
-                    setRef(val);
+                  onChange={(e) => {
+                    setRef(e.target.value);
                     invalidatePreview();
                   }}
-                  options={[
-                    { value: "main", label: "main", sublabel: "Protected branch" },
-                    { value: "develop", label: "develop", sublabel: "Integration branch" },
-                  ]}
+                  placeholder="main"
+                  aria-label={t("branch")}
+                  className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
+                  style={{
+                    background: "var(--control-bg)",
+                    borderColor: "var(--border-strong)",
+                    color: "var(--text)",
+                  }}
                 />
               </div>
             </div>
+
+            {action !== "create" && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div
+                  className="flex flex-col gap-1.5 text-[12px] font-medium"
+                  style={{ color: "var(--text-2)" }}
+                >
+                  <span>Pipeline ID</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={pipelineIdInput}
+                    onChange={(e) => {
+                      setPipelineIdInput(e.target.value);
+                      invalidatePreview();
+                    }}
+                    placeholder="e.g. 4821"
+                    className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
+                    style={{
+                      background: "var(--control-bg)",
+                      borderColor: "var(--border-strong)",
+                      color: "var(--text)",
+                    }}
+                  />
+                </div>
+                {action === "play" && (
+                  <div
+                    className="flex flex-col gap-1.5 text-[12px] font-medium"
+                    style={{ color: "var(--text-2)" }}
+                  >
+                    <span>Job ID</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={jobIdInput}
+                      onChange={(e) => {
+                        setJobIdInput(e.target.value);
+                        invalidatePreview();
+                      }}
+                      placeholder="e.g. 903"
+                      className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
+                      style={{
+                        background: "var(--control-bg)",
+                        borderColor: "var(--border-strong)",
+                        color: "var(--text)",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {action === "create" && (
               <div
