@@ -54,7 +54,7 @@ const envSchema = z.object({
   GITLAB_JOB_TRACE_ENABLED: z
     .string()
     .optional()
-    .transform((v) => v === "true"),
+    .transform((v) => v !== "false"),
   DASHBOARD_TIME_ZONE: z.string().default("UTC"),
   DEFAULT_LOCALE: z.enum(["zh-CN", "en"]).default("zh-CN"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),

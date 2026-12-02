@@ -127,7 +127,7 @@ docker compose up -d --build
 | `DASHBOARD_SETTINGS_ADMIN_IDS` | *(空)* | 逗号分隔的管理员 ID（GitLab OAuth 或反向代理注入）。部署到非本地公网域名时必须配置。 |
 | `GITLAB_OAUTH_CLIENT_ID` / `SECRET` | *(未设置)* | 可选：配置后启用 GitLab OAuth 2.0 个人登录，写操作使用个人 Bearer 令牌执行并记录操作人。 |
 | `GITLAB_ACTION_TARGETS` | *(未设置)* | 可选：写操作白名单 JSON 数组（按 `project` / `refs` / `actions` 限制）；设为 `[]` 则禁止所有写操作。 |
-| `GITLAB_JOB_TRACE_ENABLED` | `false` | 是否允许从 GitLab 实时拉取并脱敏展示 Job 日志。 |
+| `GITLAB_JOB_TRACE_ENABLED` | `true` | 是否允许从 GitLab 实时拉取并脱敏展示 Job 日志（设为 `false` 可关闭）。 |
 | `GITLAB_POLL_SECONDS` | `30` | 后台增量轮询间隔（秒）。 |
 | `GITLAB_BASELINE_DAYS` | `30` | 新接入项目首次基线同步的历史天数窗口（1–90）。 |
 | `PIPELINE_TIMEOUT_MINUTES` | `60` | 运行中流水线超过该分钟数后触发超时提醒（5–1440）。 |

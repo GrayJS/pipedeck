@@ -127,7 +127,7 @@ Health endpoints are available at `/healthz` (liveness) and `/readyz` (DB readin
 | `DASHBOARD_SETTINGS_ADMIN_IDS` | *(empty)* | Comma-separated admin user IDs (GitLab OAuth or reverse-proxy header). Required on non-loopback production domains. |
 | `GITLAB_OAUTH_CLIENT_ID` / `SECRET` | *(unset)* | Optional: enables GitLab OAuth 2.0 sign-in so write actions run with each user's personal Bearer token and record `@username`. |
 | `GITLAB_ACTION_TARGETS` | *(unset)* | Optional JSON allowlist of `{ project, refs?, actions? }` rules; set to `[]` to disable all write actions (strict read-only mode). |
-| `GITLAB_JOB_TRACE_ENABLED` | `false` | Enable live, sanitized Job Trace fetching from GitLab. |
+| `GITLAB_JOB_TRACE_ENABLED` | `true` | Enable live, sanitized Job Trace fetching from GitLab (set to `false` to disable). |
 | `GITLAB_POLL_SECONDS` | `30` | Background incremental sync interval in seconds. |
 | `GITLAB_BASELINE_DAYS` | `30` | Initial baseline sync history window in days for newly added projects (1–90). |
 | `PIPELINE_TIMEOUT_MINUTES` | `60` | Threshold in minutes before a running pipeline triggers a timeout notification (5–1440). |
