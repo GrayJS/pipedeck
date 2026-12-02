@@ -103,6 +103,18 @@ export default async function MetricsPage({
 
       {metrics && (
         <>
+          {metrics.backfillWarning && (
+            <div
+              className="rounded-xl border px-4 py-2.5 text-[12.5px]"
+              style={{
+                background: "var(--warn-soft)",
+                borderColor: "var(--warn-bd)",
+                color: "var(--warn-ink)",
+              }}
+            >
+              {metrics.backfillWarning}
+            </div>
+          )}
           <dl className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <div
               className="pd-card rounded-xl border p-4"

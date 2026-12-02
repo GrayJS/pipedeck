@@ -18,9 +18,13 @@ interface VarRow {
 export function OperationsBoard({
   projects,
   initialAudit,
+  readOnlyReason = null,
+  writeDisabled = false,
 }: {
   projects: ProjectOverviewItem[];
   initialAudit: ActionAuditRecord[];
+  readOnlyReason?: string | null;
+  writeDisabled?: boolean;
 }) {
   const t = useTranslations("operations");
   const firstProject = projects[0];
@@ -150,135 +154,123 @@ export function OperationsBoard({
         </Link>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {/* Left: Form */}
-        <section
-          className="rounded-xl border"
+      {readOnlyReason && (
+        <div
+          className="rounded-xl border px-4 py-3 text-[13px]"
           style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
+            background: writeDisabled ? "var(--warn-soft)" : "var(--surface)",
+            borderColor: writeDisabled ? "var(--warn-bd)" : "var(--border-strong)",
+            color: writeDisabled ? "var(--warn-ink)" : "var(--text-2)",
           }}
         >
-          <div className="border-b px-4 py-3" style={{ borderColor: "var(--border)" }}>
-            <h2 className="text-[15px] font-semibold">{t("chooseTitle")}</h2>
-          </div>
-          <div className="flex flex-col gap-4 p-4">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup">
-              {actions.map((item) => {
-                const Icon = item.icon;
-                const active = action === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => {
-                      setAction(item.id);
-                      invalidatePreview();
-                    }}
-                    className="pd-btn flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-[13px] font-medium"
-                    style={{
-                      background: active ? "var(--primary-soft)" : "var(--control-bg)",
-                      borderColor: active ? "var(--primary)" : "var(--border-strong)",
-                      color: active ? "var(--primary-ink)" : "var(--text)",
-                      boxShadow: active ? "0 0 0 2px var(--primary-soft)" : undefined,
-                    }}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Icon className="h-3.5 w-3.5" />
-                      {item.label}
-                    </span>
-                    <span
-                      className="grid h-4 w-4 place-items-center rounded-full border"
+          {readOnlyReason}
+        </div>
+      )}
+
+      {!writeDisabled && (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {/* Left: Form */}
+          <section
+            className="rounded-xl border"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+              boxShadow: "var(--shadow-card)",
+            }}
+          >
+            <div className="border-b px-4 py-3" style={{ borderColor: "var(--border)" }}>
+              <h2 className="text-[15px] font-semibold">{t("chooseTitle")}</h2>
+            </div>
+            <div className="flex flex-col gap-4 p-4">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup">
+                {actions.map((item) => {
+                  const Icon = item.icon;
+                  const active = action === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setAction(item.id);
+                        invalidatePreview();
+                      }}
+                      className="pd-btn flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-[13px] font-medium"
                       style={{
+                        background: active ? "var(--primary-soft)" : "var(--control-bg)",
                         borderColor: active ? "var(--primary)" : "var(--border-strong)",
+                        color: active ? "var(--primary-ink)" : "var(--text)",
+                        boxShadow: active ? "0 0 0 2px var(--primary-soft)" : undefined,
                       }}
                     >
-                      {active && (
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ background: "var(--primary)" }}
-                        />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div
-                className="flex flex-col gap-1.5 text-[12px] font-medium"
-                style={{ color: "var(--text-2)" }}
-              >
-                <span>{t("project")}</span>
-                <PdSelect
-                  mono
-                  ariaLabel={t("project")}
-                  value={String(projectId)}
-                  onChange={(val) => {
-                    const nextId = Number(val);
-                    setProjectId(nextId);
-                    const matched = projects.find((p) => p.projectId === nextId);
-                    if (matched) {
-                      setRef(matched.ref || "main");
-                      setPipelineIdInput(matched.pipelineId ? String(matched.pipelineId) : "");
-                    }
-                    invalidatePreview();
-                  }}
-                  options={
-                    projects.length > 0
-                      ? projects.map((p) => ({
-                          value: String(p.projectId),
-                          label: p.name,
-                          sublabel: `${p.group} · ${p.ref}${p.pipelineId ? ` · #${p.pipelineId}` : ""}`,
-                        }))
-                      : [{ value: String(projectId), label: `project #${projectId}` }]
-                  }
-                />
+                      <span className="inline-flex items-center gap-2">
+                        <Icon className="h-3.5 w-3.5" />
+                        {item.label}
+                      </span>
+                      <span
+                        className="grid h-4 w-4 place-items-center rounded-full border"
+                        style={{
+                          borderColor: active ? "var(--primary)" : "var(--border-strong)",
+                        }}
+                      >
+                        {active && (
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ background: "var(--primary)" }}
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <div
-                className="flex flex-col gap-1.5 text-[12px] font-medium"
-                style={{ color: "var(--text-2)" }}
-              >
-                <span>{t("branch")}</span>
-                <input
-                  type="text"
-                  value={ref}
-                  onChange={(e) => {
-                    setRef(e.target.value);
-                    invalidatePreview();
-                  }}
-                  placeholder="main"
-                  aria-label={t("branch")}
-                  className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
-                  style={{
-                    background: "var(--control-bg)",
-                    borderColor: "var(--border-strong)",
-                    color: "var(--text)",
-                  }}
-                />
-              </div>
-            </div>
 
-            {action !== "create" && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div
                   className="flex flex-col gap-1.5 text-[12px] font-medium"
                   style={{ color: "var(--text-2)" }}
                 >
-                  <span>Pipeline ID</span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={pipelineIdInput}
-                    onChange={(e) => {
-                      setPipelineIdInput(e.target.value);
+                  <span>{t("project")}</span>
+                  <PdSelect
+                    mono
+                    ariaLabel={t("project")}
+                    value={String(projectId)}
+                    onChange={(val) => {
+                      const nextId = Number(val);
+                      setProjectId(nextId);
+                      const matched = projects.find((p) => p.projectId === nextId);
+                      if (matched) {
+                        setRef(matched.ref || "main");
+                        setPipelineIdInput(matched.pipelineId ? String(matched.pipelineId) : "");
+                      }
                       invalidatePreview();
                     }}
-                    placeholder="e.g. 4821"
+                    options={
+                      projects.length > 0
+                        ? projects.map((p) => ({
+                            value: String(p.projectId),
+                            label: p.name,
+                            sublabel: `${p.group} · ${p.ref}${p.pipelineId ? ` · #${p.pipelineId}` : ""}`,
+                          }))
+                        : [{ value: String(projectId), label: `project #${projectId}` }]
+                    }
+                  />
+                </div>
+                <div
+                  className="flex flex-col gap-1.5 text-[12px] font-medium"
+                  style={{ color: "var(--text-2)" }}
+                >
+                  <span>{t("branch")}</span>
+                  <input
+                    type="text"
+                    value={ref}
+                    onChange={(e) => {
+                      setRef(e.target.value);
+                      invalidatePreview();
+                    }}
+                    placeholder="main"
+                    aria-label={t("branch")}
                     className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
                     style={{
                       background: "var(--control-bg)",
@@ -287,21 +279,24 @@ export function OperationsBoard({
                     }}
                   />
                 </div>
-                {action === "play" && (
+              </div>
+
+              {action !== "create" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div
                     className="flex flex-col gap-1.5 text-[12px] font-medium"
                     style={{ color: "var(--text-2)" }}
                   >
-                    <span>Job ID</span>
+                    <span>Pipeline ID</span>
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={jobIdInput}
+                      value={pipelineIdInput}
                       onChange={(e) => {
-                        setJobIdInput(e.target.value);
+                        setPipelineIdInput(e.target.value);
                         invalidatePreview();
                       }}
-                      placeholder="e.g. 903"
+                      placeholder="e.g. 4821"
                       className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
                       style={{
                         background: "var(--control-bg)",
@@ -310,179 +305,203 @@ export function OperationsBoard({
                       }}
                     />
                   </div>
-                )}
-              </div>
-            )}
-
-            {action === "create" && (
-              <div
-                className="flex flex-col gap-2.5 rounded-lg border p-3.5"
-                style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[13px] font-semibold">{t("variablesTitle")}</h3>
-                  <button
-                    type="button"
-                    onClick={addVariable}
-                    className="inline-flex h-7 items-center gap-1 rounded border px-2.5 text-[12px]"
-                    style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {t("addVariable")}
-                  </button>
-                </div>
-
-                {variables.map((v) => (
-                  <div
-                    key={v.id}
-                    className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_1.2fr_auto]"
-                  >
-                    <input
-                      value={v.key}
-                      onChange={(e) => updateVar(v.id, "key", e.target.value)}
-                      placeholder={t("varKey")}
-                      className="pd-input mono"
-                    />
-                    <input
-                      value={v.value}
-                      onChange={(e) => updateVar(v.id, "value", e.target.value)}
-                      placeholder={t("varValue")}
-                      className="pd-input mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeVar(v.id)}
-                      aria-label={t("remove")}
-                      className="pd-btn grid h-9 w-9 place-items-center rounded-lg border"
-                      style={{
-                        background: "var(--surface)",
-                        borderColor: "var(--border)",
-                        color: "var(--err-ink)",
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-
-                <p className="text-[12px]" style={{ color: "var(--text-3)" }}>
-                  {t("varHelp")}
-                </p>
-              </div>
-            )}
-
-            {error && (
-              <div
-                className="rounded-md border px-3 py-2 text-[12.5px]"
-                style={{
-                  background: "var(--err-soft)",
-                  borderColor: "var(--err-bd)",
-                  color: "var(--err-ink)",
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            <div>
-              <button
-                type="button"
-                onClick={handlePreview}
-                disabled={busy}
-                className="inline-flex h-9 items-center rounded-md border px-4 text-[13px] font-medium"
-                style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-              >
-                {t("previewBtn")}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: Preview & Confirm */}
-        <section
-          className="flex flex-col overflow-hidden rounded-xl border"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <div
-            className="flex items-center justify-between border-b px-4 py-3"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <h2 className="text-[15px] font-semibold">{t("confirmTitle")}</h2>
-            {preview && (
-              <span
-                className="rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium"
-                style={{
-                  background: "var(--warn-soft)",
-                  borderColor: "var(--warn-bd)",
-                  color: "var(--warn-ink)",
-                }}
-              >
-                {t("previewValid")}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-1 flex-col gap-4 p-4">
-            {!preview ? (
-              <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
-                {t("needPreview")}
-              </p>
-            ) : (
-              <>
-                <dl className="grid grid-cols-[100px_1fr] gap-y-2 text-[13px]">
-                  <dt style={{ color: "var(--text-3)" }}>{t("project")}</dt>
-                  <dd className="mono font-semibold">{preview.projectPath}</dd>
-                  <dt style={{ color: "var(--text-3)" }}>{t("branch")}</dt>
-                  <dd className="mono">{preview.ref}</dd>
-                  <dt style={{ color: "var(--text-3)" }}>SHA</dt>
-                  <dd className="mono" style={{ color: "var(--primary-ink)" }}>
-                    {preview.previewSha} · {preview.commitTitle}
-                  </dd>
-                  <dt style={{ color: "var(--text-3)" }}>Operator</dt>
-                  <dd>{preview.username}</dd>
-                </dl>
-
-                {preview.variables.length > 0 && (
-                  <div
-                    className="rounded-lg border p-3"
-                    style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
-                  >
+                  {action === "play" && (
                     <div
-                      className="mb-2 text-[12px] font-semibold"
+                      className="flex flex-col gap-1.5 text-[12px] font-medium"
                       style={{ color: "var(--text-2)" }}
                     >
-                      {t("variablesTitle")} ({preview.variables.length})
+                      <span>Job ID</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={jobIdInput}
+                        onChange={(e) => {
+                          setJobIdInput(e.target.value);
+                          invalidatePreview();
+                        }}
+                        placeholder="e.g. 903"
+                        className="pd-input mono h-10 rounded-md border px-3 text-[13px]"
+                        style={{
+                          background: "var(--control-bg)",
+                          borderColor: "var(--border-strong)",
+                          color: "var(--text)",
+                        }}
+                      />
                     </div>
-                    <dl className="mono grid grid-cols-[minmax(140px,auto)_1fr] gap-x-4 gap-y-1 text-[12.5px]">
-                      {preview.variables.map((v) => (
-                        <div key={v.key} className="contents">
-                          <dt style={{ color: "var(--text-3)" }}>{v.key}</dt>
-                          <dd>{v.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                )}
-              </>
-            )}
+                  )}
+                </div>
+              )}
 
-            <div className="mt-auto flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleExecute}
-                disabled={!preview || busy}
-                className="inline-flex h-9 items-center rounded-md px-4 text-[13px] font-medium text-white disabled:opacity-40"
-                style={{ background: "var(--primary)" }}
-              >
-                {busy ? t("executing") : t("confirmBtn")}
-              </button>
+              {action === "create" && (
+                <div
+                  className="flex flex-col gap-2.5 rounded-lg border p-3.5"
+                  style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[13px] font-semibold">{t("variablesTitle")}</h3>
+                    <button
+                      type="button"
+                      onClick={addVariable}
+                      className="inline-flex h-7 items-center gap-1 rounded border px-2.5 text-[12px]"
+                      style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("addVariable")}
+                    </button>
+                  </div>
+
+                  {variables.map((v) => (
+                    <div
+                      key={v.id}
+                      className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_1.2fr_auto]"
+                    >
+                      <input
+                        value={v.key}
+                        onChange={(e) => updateVar(v.id, "key", e.target.value)}
+                        placeholder={t("varKey")}
+                        className="pd-input mono"
+                      />
+                      <input
+                        value={v.value}
+                        onChange={(e) => updateVar(v.id, "value", e.target.value)}
+                        placeholder={t("varValue")}
+                        className="pd-input mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeVar(v.id)}
+                        aria-label={t("remove")}
+                        className="pd-btn grid h-9 w-9 place-items-center rounded-lg border"
+                        style={{
+                          background: "var(--surface)",
+                          borderColor: "var(--border)",
+                          color: "var(--err-ink)",
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <p className="text-[12px]" style={{ color: "var(--text-3)" }}>
+                    {t("varHelp")}
+                  </p>
+                </div>
+              )}
+
+              {error && (
+                <div
+                  className="rounded-md border px-3 py-2 text-[12.5px]"
+                  style={{
+                    background: "var(--err-soft)",
+                    borderColor: "var(--err-bd)",
+                    color: "var(--err-ink)",
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  onClick={handlePreview}
+                  disabled={busy}
+                  className="inline-flex h-9 items-center rounded-md border px-4 text-[13px] font-medium"
+                  style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
+                >
+                  {t("previewBtn")}
+                </button>
+              </div>
             </div>
-          </div>
-        </section>
-      </div>
+          </section>
+
+          {/* Right: Preview & Confirm */}
+          <section
+            className="flex flex-col overflow-hidden rounded-xl border"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+              boxShadow: "var(--shadow-card)",
+            }}
+          >
+            <div
+              className="flex items-center justify-between border-b px-4 py-3"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <h2 className="text-[15px] font-semibold">{t("confirmTitle")}</h2>
+              {preview && (
+                <span
+                  className="rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium"
+                  style={{
+                    background: "var(--warn-soft)",
+                    borderColor: "var(--warn-bd)",
+                    color: "var(--warn-ink)",
+                  }}
+                >
+                  {t("previewValid")}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-1 flex-col gap-4 p-4">
+              {!preview ? (
+                <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
+                  {t("needPreview")}
+                </p>
+              ) : (
+                <>
+                  <dl className="grid grid-cols-[100px_1fr] gap-y-2 text-[13px]">
+                    <dt style={{ color: "var(--text-3)" }}>{t("project")}</dt>
+                    <dd className="mono font-semibold">{preview.projectPath}</dd>
+                    <dt style={{ color: "var(--text-3)" }}>{t("branch")}</dt>
+                    <dd className="mono">{preview.ref}</dd>
+                    <dt style={{ color: "var(--text-3)" }}>SHA</dt>
+                    <dd className="mono" style={{ color: "var(--primary-ink)" }}>
+                      {preview.previewSha} · {preview.commitTitle}
+                    </dd>
+                    <dt style={{ color: "var(--text-3)" }}>Operator</dt>
+                    <dd>{preview.username}</dd>
+                  </dl>
+
+                  {preview.variables.length > 0 && (
+                    <div
+                      className="rounded-lg border p-3"
+                      style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
+                    >
+                      <div
+                        className="mb-2 text-[12px] font-semibold"
+                        style={{ color: "var(--text-2)" }}
+                      >
+                        {t("variablesTitle")} ({preview.variables.length})
+                      </div>
+                      <dl className="mono grid grid-cols-[minmax(140px,auto)_1fr] gap-x-4 gap-y-1 text-[12.5px]">
+                        {preview.variables.map((v) => (
+                          <div key={v.key} className="contents">
+                            <dt style={{ color: "var(--text-3)" }}>{v.key}</dt>
+                            <dd>{v.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="mt-auto flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleExecute}
+                  disabled={!preview || busy}
+                  className="inline-flex h-9 items-center rounded-md px-4 text-[13px] font-medium text-white disabled:opacity-40"
+                  style={{ background: "var(--primary)" }}
+                >
+                  {busy ? t("executing") : t("confirmBtn")}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Audit History */}
       <section

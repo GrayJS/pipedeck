@@ -16,6 +16,7 @@ interface NotificationPrefs {
   recovered: boolean;
   timeout: boolean;
   success: boolean;
+  projectIds: number[];
 }
 
 const DEFAULT_PREFS: NotificationPrefs = {
@@ -24,6 +25,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
   recovered: true,
   timeout: true,
   success: false,
+  projectIds: [],
 };
 
 function loadPrefs(): NotificationPrefs {
@@ -31,10 +33,25 @@ function loadPrefs(): NotificationPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) };
+    const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
+    return {
+      ...DEFAULT_PREFS,
+      ...parsed,
+      projectIds: Array.isArray(parsed.projectIds) ? parsed.projectIds : [],
+    };
   } catch {
     return DEFAULT_PREFS;
   }
+}
+
+function matchesPrefs(n: NotificationItem, prefs: NotificationPrefs): boolean {
+  if (prefs.projectIds.length > 0 && !prefs.projectIds.includes(n.projectId)) return false;
+  if (n.status === "failed") return prefs.failed;
+  if (n.status === "manual") return prefs.manual;
+  if (n.status === "recovered") return prefs.recovered;
+  if (n.status === "timeout") return prefs.timeout;
+  if (n.status === "success") return prefs.success;
+  return true;
 }
 
 function badgeStyle(status: string) {
@@ -68,25 +85,57 @@ export function NotificationPopover() {
     return () => window.removeEventListener("pipedeck-notif-prefs-changed", onPrefs);
   }, []);
 
+  const lastNotifiedIdRef = useRef<number | null>(null);
+
   useEffect(() => {
     let active = true;
-    const load = () => {
+    const load = (allowDesktopNotify: boolean) => {
       fetch("/api/v1/notifications?afterId=0", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (active && Array.isArray(data?.items)) {
-            setItems(data.items as NotificationItem[]);
+          if (!active || !Array.isArray(data?.items)) return;
+          const fetched = data.items as NotificationItem[];
+          setItems(fetched);
+
+          const latestId = fetched[0]?.id ?? 0;
+          if (lastNotifiedIdRef.current === null) {
+            lastNotifiedIdRef.current = latestId;
+            return;
+          }
+
+          if (
+            allowDesktopNotify &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
+            const currentPrefs = loadPrefs();
+            const fresh = fetched.filter(
+              (n) => n.id > (lastNotifiedIdRef.current ?? 0) && matchesPrefs(n, currentPrefs),
+            );
+            for (const item of fresh.slice(0, 3)) {
+              try {
+                new Notification(`PipeDeck · ${item.projectName}`, {
+                  body: `#${item.pipelineId} (${item.ref}) · ${item.status}`,
+                });
+              } catch {
+                // ignore browser notification errors
+              }
+            }
+          }
+          if (latestId > (lastNotifiedIdRef.current ?? 0)) {
+            lastNotifiedIdRef.current = latestId;
           }
         })
         .catch(() => {});
     };
 
-    load();
+    load(false);
+    const onPipelineEvent = () => load(true);
     const es = new EventSource("/api/v1/events");
-    es.addEventListener("pipeline.updated", load);
+    es.addEventListener("pipeline.updated", onPipelineEvent);
     return () => {
       active = false;
-      es.removeEventListener("pipeline.updated", load);
+      es.removeEventListener("pipeline.updated", onPipelineEvent);
       es.close();
     };
   }, []);
@@ -115,14 +164,7 @@ export function NotificationPopover() {
     localStorage.setItem(READ_CURSOR_KEY, String(maxId));
   }
 
-  const subscribedItems = items.filter((n) => {
-    if (n.status === "failed") return prefs.failed;
-    if (n.status === "manual") return prefs.manual;
-    if (n.status === "recovered") return prefs.recovered;
-    if (n.status === "timeout") return prefs.timeout;
-    if (n.status === "success") return prefs.success;
-    return true;
-  });
+  const subscribedItems = items.filter((n) => matchesPrefs(n, prefs));
 
   const unreadCount = subscribedItems.filter((n) => n.id > readCursor).length;
 

@@ -16,6 +16,7 @@ interface NotificationPrefs {
   recovered: boolean;
   timeout: boolean;
   success: boolean;
+  projectIds: number[];
 }
 
 const DEFAULT_PREFS: NotificationPrefs = {
@@ -24,6 +25,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
   recovered: true,
   timeout: true,
   success: false,
+  projectIds: [],
 };
 
 function loadPrefs(): NotificationPrefs {
@@ -31,15 +33,27 @@ function loadPrefs(): NotificationPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) };
+    const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
+    return {
+      ...DEFAULT_PREFS,
+      ...parsed,
+      projectIds: Array.isArray(parsed.projectIds) ? parsed.projectIds : [],
+    };
   } catch {
     return DEFAULT_PREFS;
   }
 }
 
-export function NotificationsBoard({ initialItems }: { initialItems: NotificationItem[] }) {
+export function NotificationsBoard({
+  initialItems,
+  projects = [],
+}: {
+  initialItems: NotificationItem[];
+  projects?: Array<{ projectId: number; name: string; pathWithNamespace: string }>;
+}) {
   const t = useTranslations();
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [projectSearch, setProjectSearch] = useState("");
   const [prefs, setPrefs] = useState<NotificationPrefs>(loadPrefs);
   const [readCursor, setReadCursor] = useState<number>(() => {
     if (typeof window === "undefined") return 101;
@@ -50,13 +64,30 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
     typeof Notification !== "undefined" ? Notification.permission : "default",
   );
 
-  function togglePref(key: keyof NotificationPrefs) {
+  function savePrefs(updater: (prev: NotificationPrefs) => NotificationPrefs) {
     setPrefs((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
+      const next = updater(prev);
       localStorage.setItem(PREFS_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event("pipedeck-notif-prefs-changed"));
       return next;
     });
+  }
+
+  function togglePref(key: Exclude<keyof NotificationPrefs, "projectIds">) {
+    savePrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function toggleProjectSub(projectId: number) {
+    savePrefs((prev) => ({
+      ...prev,
+      projectIds: prev.projectIds.includes(projectId)
+        ? prev.projectIds.filter((id) => id !== projectId)
+        : [...prev.projectIds, projectId],
+    }));
+  }
+
+  function clearProjectSubs() {
+    savePrefs((prev) => ({ ...prev, projectIds: [] }));
   }
 
   function markAllRead() {
@@ -72,12 +103,19 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
   }
 
   const subscribedItems = initialItems.filter((n) => {
+    if (prefs.projectIds.length > 0 && !prefs.projectIds.includes(n.projectId)) return false;
     if (n.status === "failed") return prefs.failed;
     if (n.status === "manual") return prefs.manual;
     if (n.status === "recovered") return prefs.recovered;
     if (n.status === "timeout") return prefs.timeout;
     if (n.status === "success") return prefs.success;
     return true;
+  });
+
+  const filteredProjects = projects.filter((p) => {
+    const q = projectSearch.trim().toLowerCase();
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || p.pathWithNamespace.toLowerCase().includes(q);
   });
 
   const unreadCount = subscribedItems.filter((n) => n.id > readCursor).length;
@@ -137,6 +175,57 @@ export function NotificationsBoard({ initialItems }: { initialItems: Notificatio
                 />
               </label>
             ))}
+
+            {projects.length > 0 && (
+              <div className="mt-2 border-t pt-3" style={{ borderColor: "var(--border)" }}>
+                <div className="mb-2 flex items-center justify-between text-[12px]">
+                  <span className="font-semibold" style={{ color: "var(--text-2)" }}>
+                    项目订阅（
+                    {prefs.projectIds.length === 0 ? "全部" : `${prefs.projectIds.length} 个`}）
+                  </span>
+                  {prefs.projectIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearProjectSubs}
+                      className="hover:underline"
+                      style={{ color: "var(--primary-ink)" }}
+                    >
+                      重置为全部
+                    </button>
+                  )}
+                </div>
+                {projects.length > 6 && (
+                  <input
+                    type="search"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    placeholder="筛选项目…"
+                    className="pd-input mb-2 h-8 w-full text-[12px]"
+                  />
+                )}
+                <div className="flex max-h-44 flex-col gap-1 overflow-auto pr-1">
+                  {filteredProjects.slice(0, 60).map((p) => {
+                    const checked = prefs.projectIds.includes(p.projectId);
+                    return (
+                      <label
+                        key={p.projectId}
+                        title={p.pathWithNamespace}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-[12px] hover:bg-black/5"
+                      >
+                        <span className="mono min-w-0 truncate">{p.name}</span>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProjectSub(p.projectId)}
+                          className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded"
+                          style={{ accentColor: "var(--primary)" }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
           <div
             className="mt-auto flex items-center justify-between border-t px-4 py-3 text-[12.5px]"

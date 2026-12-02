@@ -28,6 +28,7 @@ export interface ProjectMetricsView {
   daily: DailyMetricPoint[];
   statusCounts: Record<string, number>;
   computedAt: string;
+  backfillWarning?: string | null;
 }
 
 export function computeMetricsFromRows(params: {
@@ -274,7 +275,7 @@ export async function getProjectMetricsWithBackfill(
   ref = "all",
 ): Promise<ProjectMetricsView | null> {
   const config = getConfig();
-  if (config.DEMO_MODE || days <= config.GITLAB_BASELINE_DAYS) {
+  if (config.DEMO_MODE) {
     return getProjectMetrics(projectId, days, ref);
   }
 
@@ -293,56 +294,102 @@ export async function getProjectMetricsWithBackfill(
   const cacheKey = `${instanceId}:${projectId}:${days}`;
   const lastBackfill = globalForBackfill.__pipedeckMetricsBackfill.get(cacheKey) ?? 0;
   const token = resolveActiveSecretKey();
+  let backfillWarning: string | null = null;
 
-  if (token && Date.now() - lastBackfill > 10 * 60 * 1000) {
-    try {
-      const client = new GitLabClient({
-        baseUrl: config.GITLAB_BASE_URL,
-        token,
-        maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
-      });
-      const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
-      const pipelines = await client.listProjectPipelines(projectId, {
-        updatedAfter: since,
-        perPage: 100,
-        maxPages: 10,
-      });
-      db.exec("BEGIN IMMEDIATE");
+  if (token) {
+    const client = new GitLabClient({
+      baseUrl: config.GITLAB_BASE_URL,
+      token,
+      maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+    });
+
+    // 1. Backfill older pipelines when requested window exceeds baseline days
+    if (days > config.GITLAB_BASELINE_DAYS && Date.now() - lastBackfill > 10 * 60 * 1000) {
       try {
-        for (const p of pipelines) {
-          db.prepare(
-            `INSERT INTO pipelines (
-               instance_id, project_id, pipeline_id, ref, sha, source, status,
-               duration_seconds, web_url, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
-               status = excluded.status,
-               duration_seconds = COALESCE(excluded.duration_seconds, pipelines.duration_seconds),
-               updated_at = excluded.updated_at`,
-          ).run(
-            instanceId,
-            projectId,
-            p.id,
-            p.ref,
-            p.sha,
-            p.source ?? null,
-            p.status,
-            typeof p.duration === "number" ? Math.round(p.duration) : null,
-            p.web_url ?? null,
-            p.created_at,
-            p.updated_at,
-          );
+        const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+        const pipelines = await client.listProjectPipelines(projectId, {
+          updatedAfter: since,
+          perPage: 100,
+          maxPages: 10,
+        });
+        if (pipelines.length >= 1000) {
+          backfillWarning = `Reached 1,000-pipeline backfill cap for ${days}d window`;
         }
-        db.exec("COMMIT");
-      } catch (err) {
-        db.exec("ROLLBACK");
-        throw err;
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          for (const p of pipelines) {
+            db.prepare(
+              `INSERT INTO pipelines (
+                 instance_id, project_id, pipeline_id, ref, sha, source, status,
+                 duration_seconds, web_url, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+                 status = excluded.status,
+                 duration_seconds = COALESCE(excluded.duration_seconds, pipelines.duration_seconds),
+                 updated_at = excluded.updated_at`,
+            ).run(
+              instanceId,
+              projectId,
+              p.id,
+              p.ref,
+              p.sha,
+              p.source ?? null,
+              p.status,
+              typeof p.duration === "number" ? Math.round(p.duration) : null,
+              p.web_url ?? null,
+              p.created_at,
+              p.updated_at,
+            );
+          }
+          db.exec("COMMIT");
+        } catch (err) {
+          db.exec("ROLLBACK");
+          throw err;
+        }
+        globalForBackfill.__pipedeckMetricsBackfill.set(cacheKey, Date.now());
+      } catch {
+        backfillWarning = "GitLab history backfill failed; showing locally synced records only";
       }
-      globalForBackfill.__pipedeckMetricsBackfill.set(cacheKey, Date.now());
+    }
+
+    // 2. Backfill missing duration_seconds from GitLab pipeline detail endpoint (list endpoint omits duration)
+    try {
+      const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+      const missingDurationRows = db
+        .prepare(
+          `SELECT pipeline_id FROM pipelines
+           WHERE instance_id = ? AND project_id = ? AND created_at >= ?
+             AND status IN ('success', 'failed') AND duration_seconds IS NULL
+           ORDER BY pipeline_id DESC LIMIT 30`,
+        )
+        .all(instanceId, projectId, since) as Array<{ pipeline_id: number }>;
+
+      if (missingDurationRows.length > 0) {
+        const updateDur = db.prepare(
+          `UPDATE pipelines SET duration_seconds = ?
+           WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?`,
+        );
+        await Promise.all(
+          missingDurationRows.map(async (row) => {
+            try {
+              const detail = await client.getPipelineDetail(projectId, row.pipeline_id);
+              if (typeof detail.duration === "number") {
+                updateDur.run(Math.round(detail.duration), instanceId, projectId, row.pipeline_id);
+              }
+            } catch {
+              // ignore individual pipeline detail fetch failures
+            }
+          }),
+        );
+      }
     } catch {
-      // Fall back to locally synced records if GitLab backfill fails
+      // ignore duration backfill errors
     }
   }
 
-  return getProjectMetrics(projectId, days, ref);
+  const result = getProjectMetrics(projectId, days, ref);
+  if (result && backfillWarning) {
+    return { ...result, backfillWarning };
+  }
+  return result;
 }

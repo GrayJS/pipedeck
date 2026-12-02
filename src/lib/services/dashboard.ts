@@ -694,28 +694,74 @@ export async function getPipelineDetailWithLiveJobs(
   projectId: number,
   pipelineId: number,
 ): Promise<PipelineDetailView | null> {
-  const detail = getPipelineDetail(projectId, pipelineId);
-  if (!detail) return null;
-
   const config = getConfig();
-  if (config.DEMO_MODE || detail.stages.length > 0) {
-    return detail;
-  }
+  let detail = getPipelineDetail(projectId, pipelineId);
+  if (config.DEMO_MODE) return detail;
+
+  const db = getDb();
+  const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+  const activeProj = db
+    .prepare(
+      "SELECT project_id FROM projects WHERE instance_id = ? AND project_id = ? AND access_status = 'active'",
+    )
+    .get(instanceId, projectId);
+  if (!activeProj) return null;
 
   const token = resolveActiveSecretKey();
   if (!token) return detail;
 
+  const client = new GitLabClient({
+    baseUrl: config.GITLAB_BASE_URL,
+    token,
+    maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
+  });
+
+  // 1. If this historical pipeline was not synced locally yet (or lacks duration), fetch it live from GitLab
+  if (
+    !detail ||
+    (detail.durationSeconds === null && ["success", "failed"].includes(detail.status))
+  ) {
+    try {
+      const livePl = await client.getPipelineDetail(projectId, pipelineId);
+      const nowIso = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO pipelines (
+           instance_id, project_id, pipeline_id, ref, sha, source, status,
+           duration_seconds, web_url, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(instance_id, project_id, pipeline_id) DO UPDATE SET
+           status = excluded.status,
+           duration_seconds = COALESCE(excluded.duration_seconds, pipelines.duration_seconds),
+           web_url = COALESCE(excluded.web_url, pipelines.web_url),
+           updated_at = excluded.updated_at`,
+      ).run(
+        instanceId,
+        projectId,
+        livePl.id,
+        livePl.ref,
+        livePl.sha,
+        livePl.source ?? null,
+        livePl.status,
+        typeof livePl.duration === "number" ? Math.round(livePl.duration) : null,
+        livePl.web_url ?? null,
+        livePl.created_at ?? nowIso,
+        livePl.updated_at ?? nowIso,
+      );
+      detail = getPipelineDetail(projectId, pipelineId);
+    } catch {
+      if (!detail) return null;
+    }
+  }
+
+  if (!detail || detail.stages.length > 0) {
+    return detail;
+  }
+
+  // 2. Fetch live jobs for this pipeline and cache them in SQLite
   try {
-    const client = new GitLabClient({
-      baseUrl: config.GITLAB_BASE_URL,
-      token,
-      maxConcurrency: config.GITLAB_REQUEST_CONCURRENCY,
-    });
     const jobs = await client.listPipelineJobs(projectId, pipelineId);
     if (jobs.length === 0) return detail;
 
-    const db = getDb();
-    const instanceId = new URL(config.GITLAB_BASE_URL).origin;
     const nowIso = new Date().toISOString();
     db.exec("BEGIN IMMEDIATE");
     try {

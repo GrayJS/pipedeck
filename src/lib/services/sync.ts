@@ -201,6 +201,31 @@ export async function syncProjectIncremental(
     }
   }
 
+  // Backfill missing duration_seconds for recently completed pipelines (GitLab list API omits duration)
+  const missingDurPipelines = pipelines
+    .filter(
+      (p) => (p.status === "success" || p.status === "failed") && typeof p.duration !== "number",
+    )
+    .slice(0, 5);
+  for (const p of missingDurPipelines) {
+    try {
+      const existingDur = db
+        .prepare(
+          "SELECT duration_seconds FROM pipelines WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?",
+        )
+        .get(instanceId, projectId, p.id) as { duration_seconds: number | null } | undefined;
+      if (existingDur && existingDur.duration_seconds !== null) continue;
+      const plDetail = await client.getPipelineDetail(projectId, p.id);
+      if (typeof plDetail.duration === "number") {
+        db.prepare(
+          "UPDATE pipelines SET duration_seconds = ? WHERE instance_id = ? AND project_id = ? AND pipeline_id = ?",
+        ).run(Math.round(plDetail.duration), instanceId, projectId, p.id);
+      }
+    } catch {
+      // ignore individual duration detail lookup errors
+    }
+  }
+
   // Fetch jobs for active/manual pipelines so overview stage progress stays fresh
   for (const pipelineId of activePipelineIds.slice(0, 3)) {
     const jobs = await client.listPipelineJobs(projectId, pipelineId);
@@ -245,7 +270,34 @@ export async function syncProjectIncremental(
   return { updatedCount };
 }
 
+const globalForSync = globalThis as typeof globalThis & {
+  __pipedeckSyncInFlight?: Promise<{
+    runId: number;
+    projectsChecked: number;
+    pipelinesUpdated: number;
+    status: "completed" | "skipped" | "failed";
+  }> | null;
+};
+
 export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise<{
+  runId: number;
+  projectsChecked: number;
+  pipelinesUpdated: number;
+  status: "completed" | "skipped" | "failed";
+}> {
+  if (globalForSync.__pipedeckSyncInFlight) {
+    return globalForSync.__pipedeckSyncInFlight;
+  }
+  const task = executeSyncCycle(triggerType).finally(() => {
+    if (globalForSync.__pipedeckSyncInFlight === task) {
+      globalForSync.__pipedeckSyncInFlight = null;
+    }
+  });
+  globalForSync.__pipedeckSyncInFlight = task;
+  return task;
+}
+
+async function executeSyncCycle(triggerType: "manual" | "scheduled"): Promise<{
   runId: number;
   projectsChecked: number;
   pipelinesUpdated: number;
@@ -298,6 +350,8 @@ export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise
            last_verified_at = excluded.last_verified_at,
            updated_at = excluded.updated_at`,
       );
+      const discoveredIds = new Set<number>();
+      let allGroupsSucceeded = true;
       for (const gt of groupTargets) {
         try {
           const discovered = await client.listGroupProjects(
@@ -307,6 +361,7 @@ export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise
           db.exec("BEGIN IMMEDIATE");
           try {
             for (const proj of discovered) {
+              discoveredIds.add(proj.id);
               upsertDiscovered.run(
                 instanceId,
                 proj.id,
@@ -326,15 +381,83 @@ export async function runSyncCycle(triggerType: "manual" | "scheduled"): Promise
             throw err;
           }
         } catch (err) {
+          allGroupsSucceeded = false;
           logger.warn({ err, groupId: gt.gitlab_id }, "Group project re-discovery failed");
+        }
+      }
+
+      // If every group target succeeded, mark archived/removed repos outside effective scope as 'removed'
+      if (allGroupsSucceeded) {
+        const explicitProjectTargets = db
+          .prepare(
+            "SELECT gitlab_id FROM monitoring_targets WHERE type = 'project' AND status = 'active'",
+          )
+          .all() as Array<{ gitlab_id: number }>;
+        for (const pt of explicitProjectTargets) {
+          discoveredIds.add(pt.gitlab_id);
+        }
+
+        const currentActive = db
+          .prepare(
+            "SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'",
+          )
+          .all(instanceId) as Array<{ project_id: number }>;
+        const markRemoved = db.prepare(
+          "UPDATE projects SET access_status = 'removed', updated_at = ? WHERE instance_id = ? AND project_id = ?",
+        );
+        let removedCount = 0;
+        for (const row of currentActive) {
+          if (!discoveredIds.has(row.project_id)) {
+            markRemoved.run(nowIso, instanceId, row.project_id);
+            removedCount += 1;
+          }
+        }
+        if (removedCount > 0) {
+          logger.info(
+            { removedCount, discoveredCount: discoveredIds.size },
+            "Reconciled removed or archived group projects",
+          );
         }
       }
     }
   }
 
-  const activeProjects = db
-    .prepare("SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'")
-    .all(instanceId) as Array<{ project_id: number }>;
+  // Tiered polling on scheduled runs: always check hot/active/recent/unsynced projects,
+  // and check cold idle projects only once per GITLAB_RECONCILE_SECONDS.
+  const nowMs = Date.now();
+  const hotCutoffIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+  const coldSyncCutoffIso = new Date(nowMs - config.GITLAB_RECONCILE_SECONDS * 1000).toISOString();
+
+  const activeProjects = (
+    triggerType === "manual"
+      ? db
+          .prepare(
+            "SELECT project_id FROM projects WHERE instance_id = ? AND access_status = 'active'",
+          )
+          .all(instanceId)
+      : db
+          .prepare(
+            `SELECT p.project_id
+             FROM projects p
+             LEFT JOIN sync_state ss
+               ON ss.instance_id = p.instance_id AND ss.project_id = p.project_id
+             LEFT JOIN pipelines pl
+               ON pl.instance_id = p.instance_id
+              AND pl.project_id = p.project_id
+              AND pl.pipeline_id = (
+                SELECT MAX(p2.pipeline_id) FROM pipelines p2
+                WHERE p2.instance_id = p.instance_id AND p2.project_id = p.project_id
+              )
+             WHERE p.instance_id = ? AND p.access_status = 'active'
+               AND (
+                 ss.last_sync_at IS NULL
+                 OR ss.last_sync_at <= ?
+                 OR pl.status IN ('created', 'waiting_for_resource', 'preparing', 'pending', 'running', 'manual')
+                 OR pl.updated_at >= ?
+               )`,
+          )
+          .all(instanceId, coldSyncCutoffIso, hotCutoffIso)
+  ) as Array<{ project_id: number }>;
 
   let projectsChecked = 0;
   let pipelinesUpdated = 0;

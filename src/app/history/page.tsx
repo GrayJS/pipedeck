@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { PipelineIdJump } from "@/components/pipeline-id-jump";
 import { ProjectQuerySelect } from "@/components/project-query-select";
 import { listOverviewProjects, listProjectPipelineHistory } from "@/lib/services/dashboard";
 import { formatDateTime } from "@/shared/format";
@@ -78,6 +79,7 @@ export default async function HistoryPage({
               pathWithNamespace: p.pathWithNamespace,
             }))}
           />
+          <PipelineIdJump projectId={projectId} />
           <Link
             href={`/metrics?projectId=${projectId}`}
             className="inline-flex h-9 items-center rounded-md border px-3 text-[13px] font-medium"
