@@ -278,7 +278,7 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
               return (
                 <article
                   key={project.projectId}
-                  className="pd-card pd-enter flex flex-col gap-2.5 rounded-xl border p-4"
+                  className="pd-card pd-enter flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-xl border p-4"
                   style={{
                     animationDelay: `${idx * 55}ms`,
                     background: "var(--surface)",
@@ -288,28 +288,40 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
                     boxShadow: "var(--shadow-card)",
                   }}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="mono text-[14.5px] font-bold">{project.name}</span>
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="mono truncate text-[14.5px] font-bold"
+                          title={project.name}
+                        >
+                          {project.name}
+                        </span>
                         <a
                           href={project.repoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           title={t("overview.openRepo")}
                           aria-label={t("overview.openRepo")}
-                          className="opacity-65 transition-opacity hover:opacity-100"
+                          className="shrink-0 opacity-65 transition-opacity hover:opacity-100"
                           style={{ color: "var(--text-2)" }}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </div>
-                      <div className="mono text-[12px]" style={{ color: "var(--text-3)" }}>
-                        {project.group} · {project.ref} · #{project.pipelineId}
+                      <div
+                        className="mono mt-0.5 truncate text-[12px]"
+                        style={{ color: "var(--text-3)" }}
+                        title={project.pathWithNamespace}
+                      >
+                        {project.group}
+                      </div>
+                      <div className="mono text-[11.5px]" style={{ color: "var(--text-3)" }}>
+                        {project.ref} · #{project.pipelineId}
                       </div>
                     </div>
                     <span
-                      className="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-[12px] font-medium"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap"
                       style={{ background: st.bg, borderColor: st.bd, color: st.ink }}
                     >
                       {project.status === "running" ? (
@@ -320,7 +332,7 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
                       {t(`status.${project.status}`)}
                     </span>
                   </div>
-                  <div className="mt-1">
+                  <div className="mt-1 overflow-x-auto pb-0.5">
                     <StageStepper stages={project.stages} />
                   </div>
                   <div
@@ -486,11 +498,12 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
                         >
                           <Star className={`h-3.5 w-3.5 ${isPinned ? "fill-current" : ""}`} />
                         </button>
-                        <div>
-                          <div className="flex items-center gap-1.5">
+                        <div className="min-w-0 max-w-[280px]">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <Link
                               href={`/history?projectId=${project.projectId}`}
-                              className="mono font-semibold hover:underline"
+                              title={project.name}
+                              className="mono truncate font-semibold hover:underline"
                             >
                               {project.name}
                             </Link>
@@ -500,13 +513,17 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
                               rel="noopener noreferrer"
                               title={t("overview.openRepo")}
                               aria-label={t("overview.openRepo")}
-                              className="opacity-60 transition-opacity hover:opacity-100"
+                              className="shrink-0 opacity-60 transition-opacity hover:opacity-100"
                               style={{ color: "var(--text-2)" }}
                             >
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           </div>
-                          <div className="text-[12px]" style={{ color: "var(--text-3)" }}>
+                          <div
+                            className="truncate text-[12px]"
+                            style={{ color: "var(--text-3)" }}
+                            title={project.group}
+                          >
                             {project.group}
                           </div>
                         </div>

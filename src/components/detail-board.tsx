@@ -349,7 +349,7 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
         className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border lg:grid-cols-5"
         style={{ background: "var(--border)", borderColor: "var(--border)" }}
       >
-        <div className="p-3.5" style={{ background: "var(--surface)" }}>
+        <div className="min-w-0 overflow-hidden p-3.5" style={{ background: "var(--surface)" }}>
           <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
             {t("detail.metaProject")}
           </dt>
@@ -358,23 +358,26 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
               href={detail.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
+              title={detail.projectPath}
+              className="inline-flex max-w-full items-center gap-1 hover:underline"
               style={{ color: "var(--primary-ink)" }}
             >
-              <span>{detail.projectPath}</span>
+              <span className="truncate">{detail.projectPath}</span>
               <ExternalLink className="h-3 w-3 shrink-0" />
             </a>
           </dd>
         </div>
-        <div className="p-3.5" style={{ background: "var(--surface)" }}>
+        <div className="min-w-0 overflow-hidden p-3.5" style={{ background: "var(--surface)" }}>
           <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
             {t("detail.metaBranch")}
           </dt>
           <dd className="mono mt-1 flex items-center gap-1.5 text-[13px] font-semibold">
-            <span>{detail.ref}</span>
+            <span className="truncate" title={detail.ref}>
+              {detail.ref}
+            </span>
             {detail.refProtected && (
               <span
-                className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-sans text-[11px]"
+                className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-sans text-[11px] whitespace-nowrap"
                 style={{
                   background: "var(--warn-soft)",
                   borderColor: "var(--warn-bd)",

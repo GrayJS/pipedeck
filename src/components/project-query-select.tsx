@@ -20,6 +20,8 @@ export function ProjectQuerySelect({
   return (
     <PdSelect
       mono
+      searchable
+      menuAlign="right"
       className="w-full sm:w-64"
       ariaLabel="Project"
       value={String(currentProjectId)}
@@ -27,10 +29,16 @@ export function ProjectQuerySelect({
         const suffix = extraQuery ? `&${extraQuery}` : "";
         router.push(`${basePath}?projectId=${val}${suffix}`);
       }}
-      options={options.map((p) => ({
-        value: String(p.projectId),
-        label: p.pathWithNamespace,
-      }))}
+      options={options.map((p) => {
+        const segments = p.pathWithNamespace.split("/");
+        const shortName = segments[segments.length - 1] || p.pathWithNamespace;
+        const parentPath = segments.length > 1 ? segments.slice(0, -1).join("/") : undefined;
+        return {
+          value: String(p.projectId),
+          label: shortName,
+          sublabel: parentPath,
+        };
+      })}
     />
   );
 }

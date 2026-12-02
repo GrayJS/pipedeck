@@ -232,8 +232,8 @@ export function OperationsBoard({
                     projects.length > 0
                       ? projects.map((p) => ({
                           value: String(p.projectId),
-                          label: p.pathWithNamespace,
-                          sublabel: p.pipelineId ? `${p.ref} · #${p.pipelineId}` : p.ref,
+                          label: p.name,
+                          sublabel: `${p.group} · ${p.ref}${p.pipelineId ? ` · #${p.pipelineId}` : ""}`,
                         }))
                       : [{ value: String(projectId), label: `project #${projectId}` }]
                   }
