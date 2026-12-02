@@ -186,6 +186,10 @@
   },
   "metrics": {
     "title": "Execution Metrics",
+    "scopeLabel": "Metrics Scope",
+    "allProjectsScope": "All Groups & Projects ({count})",
+    "scopeGroupHint": "Aggregate across all synced projects",
+    "groupPrefix": "Group",
     "days7": "Last 7 Days",
     "days30": "Last 30 Days",
     "days90": "Last 90 Days",

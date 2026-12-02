@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MetricsCharts } from "@/components/metrics-charts";
-import { ProjectQuerySelect } from "@/components/project-query-select";
+import { MetricsScopeSelect } from "@/components/metrics-scope-select";
 import { listOverviewProjects } from "@/lib/services/dashboard";
-import { getProjectMetricsWithBackfill, type MetricDaysWindow } from "@/lib/services/metrics";
+import {
+  getAggregateMetrics,
+  getProjectMetricsWithBackfill,
+  type MetricDaysWindow,
+} from "@/lib/services/metrics";
 import { formatDateTime } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
@@ -18,34 +22,61 @@ function formatDuration(sec: number | null): string {
 export default async function MetricsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ projectId?: string; days?: string }>;
+  searchParams: Promise<{ projectId?: string; group?: string; days?: string }>;
 }) {
   const t = await getTranslations();
   const sp = await searchParams;
   const overview = listOverviewProjects({ includeAll: true });
-  const defaultProjectId = overview.items[0]?.projectId ?? 101;
-  const projectId =
-    Number.parseInt(sp.projectId ?? String(defaultProjectId), 10) || defaultProjectId;
   const days: MetricDaysWindow = sp.days === "90" ? 90 : sp.days === "30" ? 30 : 7;
 
-  const metrics = await getProjectMetricsWithBackfill(projectId, days);
+  const parsedProjectId = sp.projectId ? Number.parseInt(sp.projectId, 10) : NaN;
+  const hasProjectId = Number.isFinite(parsedProjectId) && parsedProjectId > 0;
+  const selectedGroup = !hasProjectId && sp.group?.trim() ? sp.group.trim() : null;
+
+  const metrics = hasProjectId
+    ? await getProjectMetricsWithBackfill(parsedProjectId, days)
+    : getAggregateMetrics({ days, group: selectedGroup ?? undefined });
+
+  const currentScopeValue = hasProjectId
+    ? `project:${parsedProjectId}`
+    : selectedGroup
+      ? `group:${selectedGroup}`
+      : "all";
+
+  const scopeDisplayName = hasProjectId
+    ? (metrics?.projectPath ?? `#${parsedProjectId}`)
+    : selectedGroup
+      ? `${t("metrics.groupPrefix")} · ${selectedGroup}`
+      : t("metrics.allProjectsScope", { count: overview.items.length });
+
+  function buildDaysHref(nextDays: MetricDaysWindow): string {
+    if (hasProjectId) return `/metrics?projectId=${parsedProjectId}&days=${nextDays}`;
+    if (selectedGroup)
+      return `/metrics?group=${encodeURIComponent(selectedGroup)}&days=${nextDays}`;
+    return `/metrics?days=${nextDays}`;
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">{t("metrics.title")}</h1>
-          <p className="mono mt-1 text-[13px]" style={{ color: "var(--text-2)" }}>
-            {metrics?.projectPath ?? `#${projectId}`} · {metrics?.timeZone ?? "UTC"}
+          <p
+            className="mono mt-1 truncate text-[13px]"
+            style={{ color: "var(--text-2)" }}
+            title={scopeDisplayName}
+          >
+            {scopeDisplayName} · {metrics?.timeZone ?? "UTC"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <ProjectQuerySelect
-            basePath="/metrics"
-            currentProjectId={projectId}
-            extraQuery={`days=${days}`}
-            options={overview.items.map((p) => ({
+          <MetricsScopeSelect
+            currentScopeValue={currentScopeValue}
+            days={days}
+            groups={overview.groups}
+            projects={overview.items.map((p) => ({
               projectId: p.projectId,
+              name: p.name,
               pathWithNamespace: p.pathWithNamespace,
             }))}
           />
@@ -56,7 +87,7 @@ export default async function MetricsPage({
             {([7, 30, 90] as const).map((d) => (
               <Link
                 key={d}
-                href={`/metrics?projectId=${projectId}&days=${d}`}
+                href={buildDaysHref(d)}
                 className="rounded px-3 py-1.5 text-[12.5px] font-medium transition-colors"
                 style={{
                   background: days === d ? "var(--surface-active)" : "transparent",

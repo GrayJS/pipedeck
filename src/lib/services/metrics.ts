@@ -175,6 +175,95 @@ export function getProjectMetrics(
   });
 }
 
+export function getAggregateMetrics(options?: {
+  days?: MetricDaysWindow;
+  group?: string;
+  ref?: string;
+}): ProjectMetricsView {
+  const config = getConfig();
+  const days = options?.days ?? 7;
+  const group = options?.group && options.group !== "all" ? options.group : null;
+  const ref = options?.ref ?? "all";
+
+  if (config.DEMO_MODE) {
+    const mult = group ? 2 : 4;
+    const dayScale = days === 7 ? 1 : days === 30 ? 4 : 11;
+    const passed = 22 * mult * dayScale;
+    const failed = 2 * mult * dayScale;
+    const canceled = 2 * mult * dayScale;
+    const manual = 1 * mult * dayScale;
+    return {
+      projectId: 0,
+      projectPath: group ?? "All Monitored Projects",
+      days,
+      ref,
+      timeZone: config.DASHBOARD_TIME_ZONE,
+      totalRuns: passed + failed + canceled + manual,
+      successCount: passed,
+      failedCount: failed,
+      successRate: Number(((passed / Math.max(1, passed + failed)) * 100).toFixed(1)),
+      avgDurationSeconds: 196,
+      durationSampleCount: passed + failed,
+      coveredDays: days,
+      daily: [
+        { date: "11-20", passed: 2 * mult, failed: 0, other: 1 * mult },
+        { date: "11-21", passed: 4 * mult, failed: 1 * mult, other: 0 },
+        { date: "11-22", passed: 2 * mult, failed: 0, other: 1 * mult },
+        { date: "11-23", passed: 4 * mult, failed: 0, other: 0 },
+        { date: "11-24", passed: 3 * mult, failed: 0, other: 0 },
+        { date: "11-25", passed: 3 * mult, failed: 1 * mult, other: 0 },
+        { date: "11-26", passed: 4 * mult, failed: 0, other: 2 * mult },
+      ],
+      statusCounts: {
+        success: passed,
+        failed,
+        canceled,
+        manual,
+      },
+      computedAt: "2026-11-26T14:32:08.000Z",
+    };
+  }
+
+  const db = getDb();
+  const instanceId = new URL(config.GITLAB_BASE_URL).origin;
+  const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+
+  const where = ["pl.instance_id = ?", "p.access_status = 'active'", "pl.created_at >= ?"];
+  const args: Array<string | number> = [instanceId, since];
+
+  if (group) {
+    where.push("(p.namespace_name = ? OR p.namespace_name LIKE ?)");
+    args.push(group, `${group}/%`);
+  }
+  if (ref && ref !== "all") {
+    where.push("pl.ref = ?");
+    args.push(ref);
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT pl.status, pl.duration_seconds, pl.created_at
+       FROM pipelines pl
+       INNER JOIN projects p
+         ON p.instance_id = pl.instance_id AND p.project_id = pl.project_id
+       WHERE ${where.join(" AND ")}`,
+    )
+    .all(...args) as Array<{
+    status: string;
+    duration_seconds: number | null;
+    created_at: string;
+  }>;
+
+  return computeMetricsFromRows({
+    projectId: 0,
+    projectPath: group ?? "ALL_PROJECTS",
+    days,
+    ref,
+    timeZone: config.DASHBOARD_TIME_ZONE,
+    rows,
+  });
+}
+
 const globalForBackfill = globalThis as typeof globalThis & {
   __pipedeckMetricsBackfill?: Map<string, number>;
 };

@@ -186,6 +186,10 @@
   },
   "metrics": {
     "title": "执行统计",
+    "scopeLabel": "统计范围",
+    "allProjectsScope": "全部群组与项目（{count}）",
+    "scopeGroupHint": "汇总全部已同步项目的流水线数据",
+    "groupPrefix": "群组",
     "days7": "最近 7 天",
     "days30": "最近 30 天",
     "days90": "最近 90 天",

@@ -10,7 +10,7 @@ import {
   executeConfirmedAction,
   validateVariableList,
 } from "@/lib/services/actions";
-import { computeMetricsFromRows } from "@/lib/services/metrics";
+import { computeMetricsFromRows, getAggregateMetrics } from "@/lib/services/metrics";
 import { listNotifications } from "@/lib/services/notifications";
 
 describe("Stage 5: actions idempotency, metrics formulas, and notification cursors", () => {
@@ -342,6 +342,42 @@ describe("Stage 5: actions idempotency, metrics formulas, and notification curso
     expect(sample.successRate).toBe(66.7);
     expect(sample.durationSampleCount).toBe(3);
     expect(sample.avgDurationSeconds).toBe(200);
+  });
+
+  it("aggregates metrics across all active projects and filters by group prefix", () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pipedeck-metrics-agg-"));
+    process.env.DATA_DIR = tmpDir;
+    process.env.DEMO_MODE = "false";
+    process.env.GITLAB_BASE_URL = "https://gitlab.example.com";
+    resetConfigCacheForTest();
+
+    const db = getDb();
+    const instanceId = "https://gitlab.example.com";
+    const now = new Date().toISOString();
+
+    db.prepare(
+      `INSERT INTO projects (instance_id, project_id, name, path_with_namespace, namespace_name, access_status, updated_at)
+       VALUES (?, 1, 'svc-a', 'org/teamA/svc-a', 'org/teamA', 'active', ?),
+              (?, 2, 'svc-b', 'org/teamB/svc-b', 'org/teamB', 'active', ?)`,
+    ).run(instanceId, now, instanceId, now);
+
+    db.prepare(
+      `INSERT INTO pipelines (instance_id, project_id, pipeline_id, ref, sha, status, duration_seconds, created_at, updated_at)
+       VALUES (?, 1, 10, 'main', 'aaa', 'success', 120, ?, ?),
+              (?, 2, 20, 'main', 'bbb', 'failed', 60, ?, ?)`,
+    ).run(instanceId, now, now, instanceId, now, now);
+
+    const allAgg = getAggregateMetrics({ days: 7 });
+    expect(allAgg.totalRuns).toBe(2);
+    expect(allAgg.successCount).toBe(1);
+    expect(allAgg.failedCount).toBe(1);
+
+    const orgAgg = getAggregateMetrics({ days: 7, group: "org" });
+    expect(orgAgg.totalRuns).toBe(2);
+
+    const teamAAgg = getAggregateMetrics({ days: 7, group: "org/teamA" });
+    expect(teamAAgg.totalRuns).toBe(1);
+    expect(teamAAgg.successRate).toBe(100);
   });
 
   it("filters notifications incrementally by afterId", () => {
