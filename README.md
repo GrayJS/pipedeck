@@ -27,7 +27,7 @@
 无需部署，点击即可直接体验全部 7 个页面与深浅双主题交互：
 
 - **在线 Demo**：[https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/)（由 GitHub Pages 托管的静态交互演示版，含示例数据）
-- **版本发布**：[GitHub Releases (`v0.2.0`)](https://github.com/GrayJS/pipedeck/releases)
+- **版本发布**：[GitHub Releases (`v0.2.1`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 

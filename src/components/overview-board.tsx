@@ -174,13 +174,26 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
 
   const displayed = useMemo(() => {
     const list =
-      status === "all" ? visibleBase : visibleBase.filter((item) => item.status === status);
+      status === "all"
+        ? visibleBase
+        : status === "attention"
+          ? visibleBase.filter((item) => item.status === "failed" || item.status === "manual")
+          : visibleBase.filter((item) => item.status === status);
     return [...list].sort((a, b) => {
       const aPin = pinnedIds.includes(a.projectId) ? 0 : 1;
       const bPin = pinnedIds.includes(b.projectId) ? 0 : 1;
       return aPin - bPin;
     });
   }, [visibleBase, status, pinnedIds]);
+
+  function handleKpiClick(targetStatus: "all" | "running" | "attention" | "success") {
+    const next = targetStatus !== "all" && status === targetStatus ? "all" : targetStatus;
+    setStatus(next);
+    setPage(1);
+    document
+      .getElementById("overview-projects-matrix")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const totalPages = Math.max(1, Math.ceil(displayed.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -243,82 +256,91 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
         </div>
       </header>
 
-      {/* 4-Column KPI Summary Strip */}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div
-          className="pd-card rounded-xl border px-4 py-3.5"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <dt
-            className="text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            {t("overview.kpiTotal")}
-          </dt>
-          <dd className="mono mt-1.5 text-2xl font-bold">{items.length}</dd>
-        </div>
-        <div
-          className="pd-card rounded-xl border px-4 py-3.5"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <dt
-            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--run)" }} />
-            {t("overview.kpiRunning")}
-          </dt>
-          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--run-ink)" }}>
-            {items.filter((p) => p.status === "running").length}
-          </dd>
-        </div>
-        <div
-          className="pd-card rounded-xl border px-4 py-3.5"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <dt
-            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--err)" }} />
-            {t("overview.kpiAttention")}
-          </dt>
-          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--err-ink)" }}>
-            {items.filter((p) => p.status === "failed" || p.status === "manual").length}
-          </dd>
-        </div>
-        <div
-          className="pd-card rounded-xl border px-4 py-3.5"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <dt
-            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--ok)" }} />
-            {t("overview.kpiHealthy")}
-          </dt>
-          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--ok-ink)" }}>
-            {items.filter((p) => p.status === "success").length}
-          </dd>
-        </div>
-      </dl>
+      {/* 4-Column Interactive KPI Summary Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(
+          [
+            {
+              key: "all" as const,
+              label: t("overview.kpiTotal"),
+              value: items.length,
+              dot: null,
+              valueColor: undefined,
+              activeBorder: "var(--primary)",
+              activeRing: "var(--primary-bd)",
+            },
+            {
+              key: "running" as const,
+              label: t("overview.kpiRunning"),
+              value: items.filter((p) => p.status === "running").length,
+              dot: "var(--run)",
+              valueColor: "var(--run-ink)",
+              activeBorder: "var(--run)",
+              activeRing: "var(--run-bd)",
+            },
+            {
+              key: "attention" as const,
+              label: t("overview.kpiAttention"),
+              value: items.filter((p) => p.status === "failed" || p.status === "manual").length,
+              dot: "var(--err)",
+              valueColor: "var(--err-ink)",
+              activeBorder: "var(--err)",
+              activeRing: "var(--err-bd)",
+            },
+            {
+              key: "success" as const,
+              label: t("overview.kpiHealthy"),
+              value: items.filter((p) => p.status === "success").length,
+              dot: "var(--ok)",
+              valueColor: "var(--ok-ink)",
+              activeBorder: "var(--ok)",
+              activeRing: "var(--ok-bd)",
+            },
+          ] as const
+        ).map((kpi) => {
+          const isActive = status === kpi.key;
+          return (
+            <button
+              key={kpi.key}
+              type="button"
+              onClick={() => handleKpiClick(kpi.key)}
+              aria-pressed={isActive}
+              className="pd-card group flex cursor-pointer flex-col rounded-xl border px-4 py-3.5 text-left"
+              style={{
+                background: "var(--surface)",
+                borderColor: isActive ? kpi.activeBorder : "var(--border)",
+                boxShadow: isActive
+                  ? `0 0 0 1px ${kpi.activeRing}, var(--shadow-card)`
+                  : "var(--shadow-card)",
+              }}
+            >
+              <span
+                className="flex w-full items-center justify-between text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--text-3)" }}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {kpi.dot && (
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: kpi.dot }} />
+                  )}
+                  {kpi.label}
+                </span>
+                <span
+                  className="text-[12px] opacity-0 transition-opacity group-hover:opacity-100"
+                  style={{ color: "var(--text-2)" }}
+                >
+                  →
+                </span>
+              </span>
+              <span
+                className="mono mt-1.5 text-2xl font-bold"
+                style={kpi.valueColor ? { color: kpi.valueColor } : undefined}
+              >
+                {kpi.value}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {attention.length > 0 && (
         <section>
@@ -433,7 +455,8 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
       )}
 
       <section
-        className="rounded-xl border"
+        id="overview-projects-matrix"
+        className="scroll-mt-20 rounded-xl border"
         style={{
           background: "var(--surface)",
           borderColor: "var(--border)",
