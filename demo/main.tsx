@@ -296,7 +296,7 @@ function DemoApp() {
       <AppShell
         instanceHost="gitlab.example.com"
         demoMode={true}
-        initialTheme="dark"
+        initialTheme="light"
         appVersion={`v${packageJson.version}`}
       >
         {renderRoute()}

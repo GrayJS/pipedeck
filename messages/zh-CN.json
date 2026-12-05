@@ -67,7 +67,11 @@
     "paginationSummary": "共 {total} 个项目 · 第 {page} / {totalPages} 页",
     "perPage": "每页 {size} 项",
     "prevPage": "上一页",
-    "nextPage": "下一页"
+    "nextPage": "下一页",
+    "kpiTotal": "监控项目",
+    "kpiRunning": "运行中",
+    "kpiAttention": "失败 / 待审批",
+    "kpiHealthy": "健康通过"
   },
   "monitoring": {
     "title": "连接与监控",
@@ -182,7 +186,14 @@
     "auditHint": "仅展示当前登录用户的记录，不记录变量值",
     "outcomeAccepted": "GitLab 已接受",
     "outcomeRejected": "GitLab 已拒绝",
-    "outcomeVerify": "结果待核实"
+    "outcomeVerify": "结果待核实",
+    "colTime": "时间",
+    "colOperator": "操作人",
+    "colAction": "动作",
+    "colTarget": "目标",
+    "colVariables": "变量键",
+    "colOutcome": "结果",
+    "auditEmpty": "暂无操作记录"
   },
   "metrics": {
     "title": "执行统计",

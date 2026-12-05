@@ -492,7 +492,7 @@ export function OperationsBoard({
                   type="button"
                   onClick={handleExecute}
                   disabled={!preview || busy}
-                  className="inline-flex h-9 items-center rounded-md px-4 text-[13px] font-medium text-white disabled:opacity-40"
+                  className="pd-btn inline-flex h-9 items-center rounded-md px-4 text-[13px] font-medium text-white disabled:opacity-40"
                   style={{ background: "var(--primary)" }}
                 >
                   {busy ? t("executing") : t("confirmBtn")}
@@ -525,50 +525,97 @@ export function OperationsBoard({
           <table className="w-full min-w-[680px] border-collapse text-left">
             <thead>
               <tr
-                className="border-b text-[11.5px] font-semibold whitespace-nowrap"
+                className="border-b text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase"
                 style={{
                   background: "var(--bg-subtle)",
                   borderColor: "var(--border)",
                   color: "var(--text-3)",
                 }}
               >
-                <th className="px-4 py-2.5">Time</th>
-                <th className="px-4 py-2.5">Operator</th>
-                <th className="px-4 py-2.5">Action</th>
-                <th className="px-4 py-2.5">Target</th>
-                <th className="px-4 py-2.5">Variables</th>
-                <th className="px-4 py-2.5">Outcome</th>
+                <th className="px-4 py-2.5">{t("colTime")}</th>
+                <th className="px-4 py-2.5">{t("colOperator")}</th>
+                <th className="px-4 py-2.5">{t("colAction")}</th>
+                <th className="px-4 py-2.5">{t("colTarget")}</th>
+                <th className="px-4 py-2.5">{t("colVariables")}</th>
+                <th className="px-4 py-2.5">{t("colOutcome")}</th>
               </tr>
             </thead>
             <tbody>
-              {audit.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b last:border-b-0"
-                  style={{ borderColor: "var(--border)" }}
-                >
-                  <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
-                    {formatDateTime(row.createdAt)}
-                  </td>
-                  <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
-                    {row.username ? `@${row.username}` : "—"}
-                  </td>
-                  <td className="mono px-4 py-2.5">{row.action}</td>
-                  <td className="mono px-4 py-2.5">
-                    #{row.projectId} · {row.ref ?? ""} {row.pipelineId ? `#${row.pipelineId}` : ""}
-                  </td>
-                  <td className="mono px-4 py-2.5 text-[12px]" style={{ color: "var(--text-3)" }}>
-                    {row.variableKeys.length > 0 ? row.variableKeys.join(", ") : "—"}
-                  </td>
-                  <td className="px-4 py-2.5 text-[12.5px]">
-                    {row.outcome === "accepted"
-                      ? t("outcomeAccepted")
-                      : row.outcome === "rejected"
-                        ? t("outcomeRejected")
-                        : t("outcomeVerify")}
+              {audit.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-4 py-8 text-center text-[13px]"
+                    style={{ color: "var(--text-3)" }}
+                  >
+                    {t("auditEmpty")}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                audit.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="pd-row border-b last:border-b-0"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
+                      {formatDateTime(row.createdAt)}
+                    </td>
+                    <td className="mono px-4 py-2.5" style={{ color: "var(--text-2)" }}>
+                      {row.username ? `@${row.username}` : "—"}
+                    </td>
+                    <td className="mono px-4 py-2.5">{row.action}</td>
+                    <td className="mono px-4 py-2.5">
+                      #{row.projectId} · {row.ref ?? ""}{" "}
+                      {row.pipelineId ? `#${row.pipelineId}` : ""}
+                    </td>
+                    <td className="mono px-4 py-2.5 text-[12px]" style={{ color: "var(--text-3)" }}>
+                      {row.variableKeys.length > 0 ? row.variableKeys.join(", ") : "—"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap"
+                        style={
+                          row.outcome === "accepted"
+                            ? {
+                                background: "var(--ok-soft)",
+                                borderColor: "var(--ok-bd)",
+                                color: "var(--ok-ink)",
+                              }
+                            : row.outcome === "rejected"
+                              ? {
+                                  background: "var(--err-soft)",
+                                  borderColor: "var(--err-bd)",
+                                  color: "var(--err-ink)",
+                                }
+                              : {
+                                  background: "var(--warn-soft)",
+                                  borderColor: "var(--warn-bd)",
+                                  color: "var(--warn-ink)",
+                                }
+                        }
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{
+                            background:
+                              row.outcome === "accepted"
+                                ? "var(--ok)"
+                                : row.outcome === "rejected"
+                                  ? "var(--err)"
+                                  : "var(--warn)",
+                          }}
+                        />
+                        {row.outcome === "accepted"
+                          ? t("outcomeAccepted")
+                          : row.outcome === "rejected"
+                            ? t("outcomeRejected")
+                            : t("outcomeVerify")}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

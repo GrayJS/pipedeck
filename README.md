@@ -27,7 +27,7 @@
 无需部署，点击即可直接体验全部 7 个页面与深浅双主题交互：
 
 - **在线 Demo**：[https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/)（由 GitHub Pages 托管的静态交互演示版，含示例数据）
-- **版本发布**：[GitHub Releases (`v0.1.1`)](https://github.com/GrayJS/pipedeck/releases)
+- **版本发布**：[GitHub Releases (`v0.2.0`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 
@@ -40,7 +40,7 @@ GitLab Free 和自建社区版（CE）不提供跨项目的 CI/CD 统一运维�
 - **团队一次部署，全员共享监控** — 管理员通过 Docker Compose 部署一次并配置只读的 `read_api` Token，全团队即可在一个看板上实时掌握所有 Group 和 Project 的流水线状态。
 - **Webhook 实时推送 + 增量轮询兜底** — 结合 GitLab Webhook、后台增量同步和 SSE 实时推送，既保证状态即时刷新，又避免刷爆 GitLab API 限流。
 - **零外部数据库依赖** — 基于 Node.js 24 原生内置 `node:sqlite`（WAL 模式 + 版本化 SQL 迁移），无需额外部署 PostgreSQL/Redis，也没有 `node-gyp` 原生编译烦恼。
-- **中英文双语 & 深浅双主题** — 默认简体中文（`zh-CN`），支持一键切换英文（`en`）与精心设计的深色/浅色主题。
+- **中英文双语 & 双模式工程美学** — 默认简体中文（`zh-CN`）与 **白天模式（Warm Forge 暖砂陶土风）**，支持一键切换英文（`en`）与 **夜晚模式（Obsidian Precision 极客炭黑风）**。
 
 ---
 
@@ -48,7 +48,7 @@ GitLab Free 和自建社区版（CE）不提供跨项目的 CI/CD 统一运维�
 
 | 页面 | 功能说明 |
 | --- | --- |
-| **总览 (`/`)** | 跨项目流水线矩阵（支持全部已同步项目，无 50 条截断），包含优先关注卡片、内联阶段进度条、搜索、分组/状态与 **CI 配置状态一键筛选**（已配置 / 缺少仓库内配置 / 未检测）、置顶/隐藏偏好以及 GitLab 仓库直链；点击「同步数据」自动重扫群组发现新仓库。 |
+| **总览 (`/`)** | 顶部 4 列 KPI 摘要条 + 跨项目流水线矩阵（支持全部已同步项目，无 50 条截断），包含优先关注卡片、内联阶段进度条、搜索、分组/状态与 **CI 配置状态一键筛选**（已配置 / 缺少仓库内配置 / 未检测）、置顶/隐藏偏好以及 GitLab 仓库直链；点击「同步数据」自动重扫群组发现新仓库。 |
 | **历史 (`/history`)** | 支持项目切换与多页翻页的历史流水线查询（分支、状态、触发来源、耗时与提交信息）。 |
 | **流水线详情 (`/detail`)** | 按 Stage 展示所有 Job 状态（较早流水线若本地无作业记录会自动实时补拉 GitLab Jobs），内置脱敏实时 Job 日志查看器（ANSI 剥离 + `[MASKED]` 掩码 + 流式 5 MiB 上限），支持二次确认的重试 / 取消 / 手动触发。 |
 | **操作台 (`/operations`)** | 安全的流水线触发与操作控制台：支持 **GitLab OAuth 2.0 个人身份鉴权**、`GITLAB_ACTION_TARGETS` 项目/分支/动作白名单控制、确认前二次校验分支最新 Commit SHA、2 分钟一次性预览令牌、幂等执行以及带操作人 `@username` 的完整审计日志（变量值永不落库）。 |

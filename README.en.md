@@ -27,7 +27,7 @@
 Explore all 7 views and the dual Dark/Light themes right in your browser — no installation required:
 
 - **Online Demo**: [https://grayjs.github.io/pipedeck/](https://grayjs.github.io/pipedeck/) (interactive static demo hosted on GitHub Pages with sample data)
-- **Releases**: [GitHub Releases (`v0.1.1`)](https://github.com/GrayJS/pipedeck/releases)
+- **Releases**: [GitHub Releases (`v0.2.0`)](https://github.com/GrayJS/pipedeck/releases)
 
 ---
 
@@ -40,7 +40,7 @@ GitLab Free and Self-Managed CE do not include a unified cross-project CI/CD Ope
 - **Deploy once for the whole team** — An admin deploys PipeDeck via Docker Compose and connects a single read-only GitLab `read_api` token for shared team-wide visibility across groups and projects.
 - **Built for real-world ops** — Combines GitLab Webhooks (instant updates) with incremental background polling and Server-Sent Events (SSE) so the dashboard stays live without hammering your GitLab instance.
 - **Zero native DB dependencies** — Powered by Node.js 24's built-in `node:sqlite` (WAL mode + versioned SQL migrations). No external Postgres/Redis required, no `node-gyp` build headaches.
-- **Bilingual & Dual-Theme** — Ships with Simplified Chinese (`zh-CN`) and English (`en`) UI, plus carefully crafted **Dark** and **Light** themes.
+- **Bilingual & Dual-Mode Engineering Aesthetic** — Defaults to Simplified Chinese (`zh-CN`) and **Day Mode (Warm Forge)**, with one-click switching to English (`en`) and **Night Mode (Obsidian Precision)**.
 
 ---
 
@@ -48,7 +48,7 @@ GitLab Free and Self-Managed CE do not include a unified cross-project CI/CD Ope
 
 | View | What it does |
 | --- | --- |
-| **Overview (`/`)** | Full cross-project pipeline matrix (loads all synced projects with no 50-item cap), Priority Attention cards, inline stage steppers, search, group/status & **one-click CI config status filters** (`Configured` / `Missing CI config` / `Unknown`), pin/hide preferences, and direct GitLab links. Manual sync automatically re-discovers new repos in monitored groups/subgroups. |
+| **Overview (`/`)** | 4-column KPI summary strip + full cross-project pipeline matrix (loads all synced projects with no 50-item cap), Priority Attention cards, inline stage steppers, search, group/status & **one-click CI config status filters** (`Configured` / `Missing CI config` / `Unknown`), pin/hide preferences, and direct GitLab links. Manual sync automatically re-discovers new repos in monitored groups/subgroups. |
 | **History (`/history`)** | Project-switchable, paginated pipeline history (branch, status, trigger source, duration, commit metadata). |
 | **Pipeline Detail (`/detail`)** | Stage-by-stage job breakdown (automatically fetches live jobs from GitLab on demand for older pipelines), inline sanitized Job Trace viewer (ANSI stripped, `[MASKED]` secrets, streaming 5 MiB cap), and 2-step preview & confirm controls for retry / cancel / manual play. |
 | **Operations (`/operations`)** | Safe pipeline action console with **GitLab OAuth 2.0 per-user identity**, `GITLAB_ACTION_TARGETS` project/branch/action allowlist, live branch Commit SHA re-check on confirm, 2-minute one-time preview tokens, idempotent execution, and `@username`-attributed audit log (variable values are never persisted). |

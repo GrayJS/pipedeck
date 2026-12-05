@@ -3,11 +3,11 @@
 :root {
   color-scheme: dark;
   --bg: #09090b;
-  --bg-subtle: #0e0e12;
-  --surface: #121217;
-  --surface-hover: #1a1a22;
-  --surface-active: #1f2533;
-  --border: rgba(255, 255, 255, 0.085);
+  --bg-subtle: #0c0c10;
+  --surface: #121218;
+  --surface-hover: #181820;
+  --surface-active: #1d2436;
+  --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.16);
   --text: #fafafa;
   --text-2: #a1a1aa;
@@ -15,59 +15,63 @@
 
   --primary: #3b82f6;
   --primary-hover: #2563eb;
-  --primary-soft: rgba(59, 130, 246, 0.14);
-  --primary-bd: rgba(59, 130, 246, 0.36);
+  --primary-soft: rgba(59, 130, 246, 0.15);
+  --primary-bd: rgba(59, 130, 246, 0.38);
   --primary-ink: #93c5fd;
-  --nav-active-bg: linear-gradient(90deg, rgba(59, 130, 246, 0.16), rgba(59, 130, 246, 0.03));
+  --nav-active-bg: linear-gradient(90deg, rgba(59, 130, 246, 0.18), rgba(59, 130, 246, 0.03));
   --nav-active-ink: #ffffff;
   --nav-active-bar: #3b82f6;
   --ambient-glow: radial-gradient(
-    900px 360px at 50% -120px,
-    rgba(59, 130, 246, 0.11),
-    transparent 70%
+    960px 340px at 50% -130px,
+    rgba(59, 130, 246, 0.13),
+    transparent 72%
   );
 
   --ok: #22c55e;
-  --ok-soft: rgba(34, 197, 94, 0.12);
-  --ok-bd: rgba(34, 197, 94, 0.3);
+  --ok-soft: rgba(34, 197, 94, 0.14);
+  --ok-bd: rgba(34, 197, 94, 0.32);
   --ok-ink: #86efac;
 
   --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.12);
-  --warn-bd: rgba(245, 158, 11, 0.32);
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-bd: rgba(245, 158, 11, 0.34);
   --warn-ink: #fcd34d;
 
   --run: #3b82f6;
-  --run-soft: rgba(59, 130, 246, 0.14);
-  --run-bd: rgba(59, 130, 246, 0.34);
+  --run-soft: rgba(59, 130, 246, 0.15);
+  --run-bd: rgba(59, 130, 246, 0.36);
   --run-ink: #93c5fd;
 
   --err: #ef4444;
-  --err-soft: rgba(239, 68, 68, 0.12);
-  --err-bd: rgba(239, 68, 68, 0.32);
+  --err-soft: rgba(239, 68, 68, 0.14);
+  --err-bd: rgba(239, 68, 68, 0.34);
   --err-ink: #fca5a5;
 
-  --neutral-soft: rgba(161, 161, 170, 0.1);
-  --neutral-bd: rgba(161, 161, 170, 0.22);
+  --neutral-soft: rgba(161, 161, 170, 0.11);
+  --neutral-bd: rgba(161, 161, 170, 0.24);
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --shadow-card-hover: 0 10px 28px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
-  --topbar-bg: rgba(9, 9, 11, 0.78);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-card-hover: 0 12px 28px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --topbar-bg: rgba(9, 9, 11, 0.82);
   --control-bg: #0c0c10;
   --control-hover-bd: rgba(255, 255, 255, 0.26);
+  --terminal-bg: #070a0f;
+  --terminal-bar: #0e131b;
+  --terminal-bd: rgba(255, 255, 255, 0.09);
   --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  --font-sans: "Inter", "PingFang SC", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f6f3;
-  --bg-subtle: #fbfaf8;
+  --bg: #f6f4f0;
+  --bg-subtle: #efece5;
   --surface: #ffffff;
-  --surface-hover: #f5f3ee;
+  --surface-hover: #f8f6f2;
   --surface-active: #fff1ee;
-  --border: #e6e3dc;
-  --border-strong: #d4cfc5;
+  --border: #e4dfd5;
+  --border-strong: #d3cbbd;
   --text: #1c1917;
   --text-2: #57534e;
   --text-3: #78716c;
@@ -77,17 +81,17 @@
   --primary-soft: #fff1ee;
   --primary-bd: #fbd1c8;
   --primary-ink: #c9371f;
-  --nav-active-bg: linear-gradient(90deg, #fff1ee, rgba(255, 241, 238, 0.35));
+  --nav-active-bg: linear-gradient(90deg, #fff1ee, rgba(255, 241, 238, 0.45));
   --nav-active-ink: #c9371f;
   --nav-active-bar: #e24329;
   --ambient-glow: radial-gradient(
-    900px 360px at 50% -120px,
-    rgba(226, 67, 41, 0.07),
+    960px 320px at 78% -120px,
+    rgba(226, 67, 41, 0.08),
     transparent 70%
   );
 
   --ok: #16a34a;
-  --ok-soft: #eefbf3;
+  --ok-soft: #ecfdf3;
   --ok-bd: #bbf7d0;
   --ok-ink: #15803d;
 
@@ -106,21 +110,24 @@
   --err-bd: #fecaca;
   --err-ink: #b91c1c;
 
-  --neutral-soft: #f3f2ef;
-  --neutral-bd: #e2dfd7;
+  --neutral-soft: #f2efe9;
+  --neutral-bd: #e1dbd0;
 
-  --shadow-card: 0 2px 10px rgba(28, 25, 23, 0.045);
-  --shadow-card-hover: 0 10px 24px -8px rgba(28, 25, 23, 0.12), 0 0 0 1px rgba(28, 25, 23, 0.06);
-  --topbar-bg: rgba(247, 246, 243, 0.82);
+  --shadow-card: 0 2px 10px rgba(28, 25, 23, 0.05);
+  --shadow-card-hover: 0 10px 24px -8px rgba(28, 25, 23, 0.11), 0 0 0 1px rgba(28, 25, 23, 0.06);
+  --topbar-bg: rgba(246, 244, 240, 0.86);
   --control-bg: #ffffff;
-  --control-hover-bd: #b8b1a5;
+  --control-hover-bd: #b7afa1;
+  --terminal-bg: #070a0f;
+  --terminal-bar: #0e131b;
+  --terminal-bd: rgba(255, 255, 255, 0.09);
   --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -290,8 +297,25 @@ body {
   transform: scale(0.975);
 }
 
+@keyframes pd-pulse-ring {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
 .pd-live-dot {
   animation: pd-pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.pd-nav-link:hover {
+  background: var(--surface-hover) !important;
+  color: var(--text) !important;
 }
 
 .pd-flow-line {

@@ -485,11 +485,29 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
                               ? "var(--run-ink)"
                               : job.status === "success"
                                 ? "var(--ok-ink)"
-                                : "var(--text-2)",
+                                : job.status === "failed"
+                                  ? "var(--err-ink)"
+                                  : job.status === "manual"
+                                    ? "var(--warn-ink)"
+                                    : "var(--text-2)",
                         }}
                       >
-                        {job.status === "running" && (
+                        {job.status === "running" ? (
                           <span className="pd-ping-dot" style={{ color: "var(--run)" }} />
+                        ) : (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{
+                              background:
+                                job.status === "success"
+                                  ? "var(--ok)"
+                                  : job.status === "failed"
+                                    ? "var(--err)"
+                                    : job.status === "manual"
+                                      ? "var(--warn)"
+                                      : "var(--text-3)",
+                            }}
+                          />
                         )}
                         {t(`status.${job.status}`)}
                       </span>
@@ -548,45 +566,71 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
         </div>
       </section>
 
-      {/* Inline Sanitized Job Trace Console */}
+      {/* Inline Sanitized Job Trace Console — Permanently Obsidian Dark in Both Modes */}
       <section
         className="overflow-hidden rounded-xl border"
-        style={{ background: "#0c0d10", borderColor: "var(--border)", color: "#d4d4d8" }}
+        style={{
+          background: "var(--terminal-bg)",
+          borderColor: "var(--border-strong)",
+          color: "#d4e1ee",
+          boxShadow: "var(--shadow-card)",
+        }}
       >
         <div
           className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-[12px]"
-          style={{ background: "#14151a", borderColor: "rgba(255,255,255,0.08)" }}
+          style={{ background: "var(--terminal-bar)", borderColor: "var(--terminal-bd)" }}
         >
-          <div className="flex items-center gap-2.5">
-            <strong className="mono text-white">
-              {selectedJob ? `${selectedJob.name} · Job Trace` : "Job Trace"}
-            </strong>
-            <span style={{ color: "#a1a1aa" }}>{t("detail.logSubtitle")}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <strong className="mono text-white">
+                {selectedJob ? `${selectedJob.name} · Job Trace` : "Job Trace"}
+              </strong>
+            </span>
+            <span
+              className="mono rounded-full border px-2 py-0.5 text-[10.5px]"
+              style={{
+                background: "rgba(245, 158, 11, 0.12)",
+                borderColor: "rgba(245, 158, 11, 0.3)",
+                color: "#fcd34d",
+              }}
+            >
+              ANSI Stripped · [MASKED]
+            </span>
+            <span style={{ color: "#94a3b8" }}>{t("detail.logSubtitle")}</span>
           </div>
           <input
             type="search"
             value={logFilter}
             onChange={(e) => setLogFilter(e.target.value)}
             placeholder={t("detail.logSearchPlaceholder")}
-            className="h-7 w-48 rounded border px-2 text-[12px] text-white outline-none focus:border-blue-500"
-            style={{ background: "#0c0d10", borderColor: "rgba(255,255,255,0.16)" }}
+            className="h-7 w-48 rounded border px-2.5 text-[12px] text-white outline-none focus:border-blue-500"
+            style={{ background: "var(--terminal-bg)", borderColor: "rgba(255,255,255,0.16)" }}
           />
         </div>
-        <pre className="mono m-0 max-h-80 overflow-auto p-4 text-[12px] leading-relaxed">
+        <pre className="mono m-0 max-h-96 overflow-auto p-4 text-[12px] leading-relaxed">
           {traceLoading
             ? t("detail.logLoading")
             : filteredLines.map((line, i) => (
-                <div key={i}>
-                  {line.split("[MASKED]").map((part, pIdx, arr) => (
-                    <span key={pIdx}>
-                      {part}
-                      {pIdx < arr.length - 1 && (
-                        <span className="rounded bg-amber-500/20 px-1 text-amber-300">
-                          [MASKED]
-                        </span>
-                      )}
-                    </span>
-                  ))}
+                <div key={i} className="flex gap-3 hover:bg-white/[0.03]">
+                  <span
+                    className="w-8 shrink-0 text-right select-none"
+                    style={{ color: "#475569" }}
+                  >
+                    {String(i + 1).padStart(3, "0")}
+                  </span>
+                  <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
+                    {line.split("[MASKED]").map((part, pIdx, arr) => (
+                      <span key={pIdx}>
+                        {part}
+                        {pIdx < arr.length - 1 && (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                            [MASKED]
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </span>
                 </div>
               ))}
         </pre>

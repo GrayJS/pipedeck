@@ -7,6 +7,41 @@ import { formatDateTime } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
 
+function historyStatusStyle(status: string) {
+  switch (status) {
+    case "success":
+      return { bg: "var(--ok-soft)", bd: "var(--ok-bd)", ink: "var(--ok-ink)", dot: "var(--ok)" };
+    case "manual":
+      return {
+        bg: "var(--warn-soft)",
+        bd: "var(--warn-bd)",
+        ink: "var(--warn-ink)",
+        dot: "var(--warn)",
+      };
+    case "running":
+      return {
+        bg: "var(--run-soft)",
+        bd: "var(--run-bd)",
+        ink: "var(--run-ink)",
+        dot: "var(--run)",
+      };
+    case "failed":
+      return {
+        bg: "var(--err-soft)",
+        bd: "var(--err-bd)",
+        ink: "var(--err-ink)",
+        dot: "var(--err)",
+      };
+    default:
+      return {
+        bg: "var(--neutral-soft)",
+        bd: "var(--neutral-bd)",
+        ink: "var(--text-2)",
+        dot: "var(--text-3)",
+      };
+  }
+}
+
 function formatDuration(sec: number | null): string {
   if (sec === null) return "—";
   const m = Math.floor(sec / 60);
@@ -102,7 +137,7 @@ export default async function HistoryPage({
           <table className="w-full min-w-[820px] border-collapse text-left">
             <thead>
               <tr
-                className="border-b text-[11.5px] font-semibold whitespace-nowrap"
+                className="border-b text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase"
                 style={{
                   background: "var(--bg-subtle)",
                   borderColor: "var(--border)",
@@ -131,45 +166,63 @@ export default async function HistoryPage({
                   </td>
                 </tr>
               ) : (
-                history.items.map((row) => (
-                  <tr
-                    key={row.pipelineId}
-                    className="border-b last:border-b-0"
-                    style={{ borderColor: "var(--border)" }}
-                  >
-                    <td className="mono px-4 py-3 font-semibold">#{row.pipelineId}</td>
-                    <td className="px-4 py-3 text-[12.5px]">{t(`status.${row.status}`)}</td>
-                    <td className="mono px-4 py-3">{row.ref}</td>
-                    <td className="px-4 py-3">
-                      <span className="mono" style={{ color: "var(--primary-ink)" }}>
-                        {row.sha.slice(0, 7)}
-                      </span>
-                      {row.commitTitle && (
-                        <span className="ml-2" style={{ color: "var(--text-2)" }}>
-                          {row.commitTitle}
+                history.items.map((row) => {
+                  const st = historyStatusStyle(row.status);
+                  return (
+                    <tr
+                      key={row.pipelineId}
+                      className="pd-row border-b last:border-b-0"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <td className="mono px-4 py-3 font-semibold">#{row.pipelineId}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap"
+                          style={{ background: st.bg, borderColor: st.bd, color: st.ink }}
+                        >
+                          {row.status === "running" ? (
+                            <span className="pd-ping-dot" style={{ color: st.dot }} />
+                          ) : (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ background: st.dot }}
+                            />
+                          )}
+                          {t(`status.${row.status}`)}
                         </span>
-                      )}
-                    </td>
-                    <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
-                      {row.source}
-                    </td>
-                    <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
-                      {formatDateTime(row.createdAt)}
-                    </td>
-                    <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
-                      {formatDuration(row.durationSeconds)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/detail?projectId=${row.projectId}&pipelineId=${row.pipelineId}`}
-                        className="text-[12.5px] font-medium"
-                        style={{ color: "var(--primary-ink)" }}
-                      >
-                        {t("history.viewDetail")} →
-                      </Link>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="mono px-4 py-3">{row.ref}</td>
+                      <td className="px-4 py-3">
+                        <span className="mono" style={{ color: "var(--primary-ink)" }}>
+                          {row.sha.slice(0, 7)}
+                        </span>
+                        {row.commitTitle && (
+                          <span className="ml-2" style={{ color: "var(--text-2)" }}>
+                            {row.commitTitle}
+                          </span>
+                        )}
+                      </td>
+                      <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
+                        {row.source}
+                      </td>
+                      <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
+                        {formatDateTime(row.createdAt)}
+                      </td>
+                      <td className="mono px-4 py-3" style={{ color: "var(--text-2)" }}>
+                        {formatDuration(row.durationSeconds)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={`/detail?projectId=${row.projectId}&pipelineId=${row.pipelineId}`}
+                          className="text-[12.5px] font-medium"
+                          style={{ color: "var(--primary-ink)" }}
+                        >
+                          {t("history.viewDetail")} →
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

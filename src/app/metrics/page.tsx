@@ -81,17 +81,18 @@ export default async function MetricsPage({
             }))}
           />
           <div
-            className="inline-flex rounded-md border p-0.5"
-            style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+            className="inline-flex rounded-lg border p-0.5"
+            style={{ background: "var(--surface)", borderColor: "var(--border)" }}
           >
             {([7, 30, 90] as const).map((d) => (
               <Link
                 key={d}
                 href={buildDaysHref(d)}
-                className="rounded px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                className="rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors"
                 style={{
-                  background: days === d ? "var(--surface-active)" : "transparent",
-                  color: days === d ? "var(--text)" : "var(--text-2)",
+                  background: days === d ? "var(--primary-soft)" : "transparent",
+                  color: days === d ? "var(--primary-ink)" : "var(--text-2)",
+                  fontWeight: days === d ? 600 : 500,
                 }}
               >
                 {t(`metrics.days${d}`)}
@@ -119,20 +120,35 @@ export default async function MetricsPage({
             <div
               className="pd-card rounded-xl border p-4"
               style={{
-                background: "var(--primary-soft)",
-                borderColor: "var(--primary-bd)",
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                borderTopWidth: "2px",
+                borderTopColor: "var(--primary)",
+                boxShadow: "var(--shadow-card)",
               }}
             >
-              <dt className="text-[12px]" style={{ color: "var(--text-2)" }}>
+              <dt
+                className="text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--text-3)" }}
+              >
                 {t("metrics.totalRuns")}
               </dt>
               <dd className="mono mt-1.5 text-2xl font-bold">{metrics.totalRuns}</dd>
             </div>
             <div
               className="pd-card rounded-xl border p-4"
-              style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+              style={{
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                borderTopWidth: "2px",
+                borderTopColor: "var(--ok)",
+                boxShadow: "var(--shadow-card)",
+              }}
             >
-              <dt className="text-[12px]" style={{ color: "var(--text-2)" }}>
+              <dt
+                className="text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--text-3)" }}
+              >
                 {t("metrics.successRate")}
               </dt>
               <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--ok-ink)" }}>
@@ -141,9 +157,16 @@ export default async function MetricsPage({
             </div>
             <div
               className="pd-card rounded-xl border p-4"
-              style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+              style={{
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                boxShadow: "var(--shadow-card)",
+              }}
             >
-              <dt className="text-[12px]" style={{ color: "var(--text-2)" }}>
+              <dt
+                className="text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--text-3)" }}
+              >
                 {t("metrics.avgDuration")}
               </dt>
               <dd className="mono mt-1.5 text-2xl font-bold">
@@ -152,9 +175,16 @@ export default async function MetricsPage({
             </div>
             <div
               className="pd-card rounded-xl border p-4"
-              style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+              style={{
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                boxShadow: "var(--shadow-card)",
+              }}
             >
-              <dt className="text-[12px]" style={{ color: "var(--text-2)" }}>
+              <dt
+                className="text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--text-3)" }}
+              >
                 {t("metrics.sampleCount")}
               </dt>
               <dd className="mono mt-1.5 text-2xl font-bold">{metrics.durationSampleCount}</dd>

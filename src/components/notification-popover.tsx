@@ -55,13 +55,13 @@ function matchesPrefs(n: NotificationItem, prefs: NotificationPrefs): boolean {
 }
 
 function badgeStyle(status: string) {
-  if (status === "failed") {
+  if (status === "failed" || status === "timeout") {
     return { bg: "var(--err-soft)", bd: "var(--err-bd)", ink: "var(--err-ink)" };
   }
   if (status === "manual") {
     return { bg: "var(--warn-soft)", bd: "var(--warn-bd)", ink: "var(--warn-ink)" };
   }
-  if (status === "success") {
+  if (status === "success" || status === "recovered") {
     return { bg: "var(--ok-soft)", bd: "var(--ok-bd)", ink: "var(--ok-ink)" };
   }
   return { bg: "var(--neutral-soft)", bd: "var(--neutral-bd)", ink: "var(--text-2)" };
@@ -176,7 +176,7 @@ export function NotificationPopover() {
         aria-label={t("notifications.title")}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="pd-btn relative grid h-10 w-10 place-items-center rounded-md border md:h-11 md:w-11"
+        className="pd-btn relative grid h-9 w-9 place-items-center rounded-md border"
         style={{
           background: "var(--surface)",
           borderColor: open ? "var(--primary)" : "var(--border)",

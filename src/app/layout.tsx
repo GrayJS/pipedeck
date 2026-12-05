@@ -18,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const messages = await getMessages();
   const cookieStore = await cookies();
   const initialTheme: "dark" | "light" =
-    cookieStore.get("pipedeck-theme")?.value === "light" ? "light" : "dark";
+    cookieStore.get("pipedeck-theme")?.value === "dark" ? "dark" : "light";
   const config = getConfig();
   const instanceHost = new URL(config.GITLAB_BASE_URL).host;
   const operator = await getCurrentOperator();

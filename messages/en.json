@@ -67,7 +67,11 @@
     "paginationSummary": "{total} projects · Page {page} of {totalPages}",
     "perPage": "{size} / page",
     "prevPage": "Previous",
-    "nextPage": "Next"
+    "nextPage": "Next",
+    "kpiTotal": "Monitored Projects",
+    "kpiRunning": "Running",
+    "kpiAttention": "Failed / Manual",
+    "kpiHealthy": "Healthy Passed"
   },
   "monitoring": {
     "title": "Connections & Monitoring",
@@ -182,7 +186,14 @@
     "auditHint": "Only your own actions are shown; variable values are omitted",
     "outcomeAccepted": "Accepted by GitLab",
     "outcomeRejected": "Rejected by GitLab",
-    "outcomeVerify": "Needs Verification"
+    "outcomeVerify": "Needs Verification",
+    "colTime": "Time",
+    "colOperator": "Operator",
+    "colAction": "Action",
+    "colTarget": "Target",
+    "colVariables": "Variables",
+    "colOutcome": "Outcome",
+    "auditEmpty": "No action records yet"
   },
   "metrics": {
     "title": "Execution Metrics",

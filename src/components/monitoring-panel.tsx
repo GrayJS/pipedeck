@@ -281,6 +281,11 @@ export function MonitoringPanel({ initialView }: { initialView: MonitoringSettin
                     }
               }
             >
+              {view.secretConfigured ? (
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--ok)" }} />
+              ) : (
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--warn)" }} />
+              )}
               {view.secretConfigured ? t("connected") : t("notConfigured")}
             </span>
           </div>

@@ -20,6 +20,7 @@ data/
 # Testing & tooling
 coverage/
 .playwright-cli/
+.stitch/
 private-docs/
 *.log
 .DS_Store

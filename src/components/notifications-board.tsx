@@ -134,7 +134,7 @@ export function NotificationsBoard({
         <button
           type="button"
           onClick={markAllRead}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium"
+          className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium"
           style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
         >
           <CheckCheck className="h-4 w-4" />
@@ -145,7 +145,11 @@ export function NotificationsBoard({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
         <section
           className="flex flex-col overflow-hidden rounded-xl border"
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
         >
           <div className="border-b px-4 py-3" style={{ borderColor: "var(--border)" }}>
             <h2 className="text-[15px] font-semibold">{t("notifications.subscriptions")}</h2>
@@ -210,7 +214,7 @@ export function NotificationsBoard({
                       <label
                         key={p.projectId}
                         title={p.pathWithNamespace}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-[12px] hover:bg-black/5"
+                        className="pd-row flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-[12px]"
                       >
                         <span className="mono min-w-0 truncate">{p.name}</span>
                         <input
@@ -240,7 +244,7 @@ export function NotificationsBoard({
               type="button"
               onClick={requestDesktop}
               disabled={desktopPermission === "granted"}
-              className="inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[12px] disabled:opacity-50"
+              className="pd-btn inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[12px] disabled:opacity-50"
               style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
             >
               <Bell className="h-3.5 w-3.5" />
@@ -251,7 +255,11 @@ export function NotificationsBoard({
 
         <section
           className="overflow-hidden rounded-xl border"
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
         >
           <div
             className="flex items-center justify-between border-b px-4 py-3"
@@ -286,46 +294,56 @@ export function NotificationsBoard({
           </div>
 
           <div>
-            {visible.map((item) => {
-              const isUnread = item.id > readCursor;
-              return (
-                <article
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3.5 last:border-b-0"
-                  style={{ borderColor: "var(--border)" }}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <strong className="mono">{item.projectName}</strong>
-                      <span className="text-[12px]" style={{ color: "var(--text-2)" }}>
-                        {t(`status.${item.status}`)}
-                      </span>
-                      {isUnread && (
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                          style={{
-                            background: "var(--primary-soft)",
-                            color: "var(--primary-ink)",
-                          }}
-                        >
-                          {t("notifications.unreadBadge")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mono mt-1 text-[12px]" style={{ color: "var(--text-3)" }}>
-                      #{item.pipelineId} · {item.ref} · {formatDateTime(item.observedAt)}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/detail?projectId=${item.projectId}&pipelineId=${item.pipelineId}`}
-                    className="text-[12.5px] font-medium"
-                    style={{ color: "var(--primary-ink)" }}
+            {visible.length === 0 ? (
+              <div
+                className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center text-[13px]"
+                style={{ color: "var(--text-3)" }}
+              >
+                <Bell className="h-5 w-5 opacity-50" />
+                <span>{t("notifications.empty")}</span>
+              </div>
+            ) : (
+              visible.map((item) => {
+                const isUnread = item.id > readCursor;
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3.5 last:border-b-0"
+                    style={{ borderColor: "var(--border)" }}
                   >
-                    {t("overview.viewDetail")} →
-                  </Link>
-                </article>
-              );
-            })}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <strong className="mono">{item.projectName}</strong>
+                        <span className="text-[12px]" style={{ color: "var(--text-2)" }}>
+                          {t(`status.${item.status}`)}
+                        </span>
+                        {isUnread && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                            style={{
+                              background: "var(--primary-soft)",
+                              color: "var(--primary-ink)",
+                            }}
+                          >
+                            {t("notifications.unreadBadge")}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mono mt-1 text-[12px]" style={{ color: "var(--text-3)" }}>
+                        #{item.pipelineId} · {item.ref} · {formatDateTime(item.observedAt)}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/detail?projectId=${item.projectId}&pipelineId=${item.pipelineId}`}
+                      className="text-[12.5px] font-medium"
+                      style={{ color: "var(--primary-ink)" }}
+                    >
+                      {t("overview.viewDetail")} →
+                    </Link>
+                  </article>
+                );
+              })
+            )}
           </div>
         </section>
       </div>

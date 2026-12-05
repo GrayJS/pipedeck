@@ -82,6 +82,12 @@ export function AppShell({
     { href: "/monitoring", label: t("nav.monitoring"), icon: Settings },
   ];
 
+  const allNav = [
+    ...monitoringNav.map((item) => ({ ...item, group: t("nav.monitoringGroup") })),
+    ...systemNav.map((item) => ({ ...item, group: t("nav.systemGroup") })),
+  ];
+  const activeNav = allNav.find((item) => item.href === pathname) ?? allNav[0];
+
   function renderSidebarContent(onNavigate?: () => void) {
     return (
       <>
@@ -136,7 +142,7 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
-                className="flex min-h-[38px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors"
+                className={`flex min-h-[36px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors ${active ? "" : "pd-nav-link"}`}
                 style={{
                   background: active ? "var(--nav-active-bg)" : "transparent",
                   borderLeftColor: active ? "var(--nav-active-bar)" : "transparent",
@@ -164,7 +170,7 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
-                className="flex min-h-[38px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors"
+                className={`flex min-h-[36px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors ${active ? "" : "pd-nav-link"}`}
                 style={{
                   background: active ? "var(--nav-active-bg)" : "transparent",
                   borderLeftColor: active ? "var(--nav-active-bar)" : "transparent",
@@ -218,7 +224,7 @@ export function AppShell({
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[236px_minmax(0,1fr)]">
+    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
       {/* Desktop Sidebar */}
       <aside
         className="hidden flex-col gap-4 border-r px-3 py-4 md:flex"
@@ -269,19 +275,20 @@ export function AppShell({
               <PipeDeckLogo size={24} />
               <span className="text-[14px]">{t("app.name")}</span>
             </Link>
-            <span
-              className="mono hidden truncate text-[13px] md:inline"
-              style={{ color: "var(--text-2)" }}
-            >
-              {t("app.name")} · {t("app.subtitle")}
-            </span>
+            <div className="hidden min-w-0 items-center gap-2 text-[12.5px] md:flex">
+              <span style={{ color: "var(--text-3)" }}>{activeNav.group}</span>
+              <span style={{ color: "var(--border-strong)" }}>/</span>
+              <span className="truncate font-semibold" style={{ color: "var(--text)" }}>
+                {activeNav.label}
+              </span>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             {oauthEnabled &&
               (operatorUsername ? (
                 <div
-                  className="hidden h-10 items-center gap-2 rounded-md border px-2.5 text-[12px] sm:inline-flex md:h-11"
+                  className="hidden h-9 items-center gap-2 rounded-md border px-2.5 text-[12px] sm:inline-flex"
                   style={{
                     background: "var(--surface)",
                     borderColor: "var(--border)",
@@ -306,7 +313,7 @@ export function AppShell({
               ) : (
                 <a
                   href="/api/v1/auth/gitlab/login"
-                  className="pd-btn hidden h-10 items-center rounded-md border px-3 text-[12.5px] font-medium sm:inline-flex md:h-11"
+                  className="pd-btn hidden h-9 items-center rounded-md border px-3 text-[12.5px] font-medium sm:inline-flex"
                   style={{
                     background: "var(--primary-soft)",
                     borderColor: "var(--primary-bd)",
@@ -322,14 +329,14 @@ export function AppShell({
               onClick={toggleLocale}
               disabled={isPending}
               aria-label={t("toolbar.switchLanguage")}
-              className="pd-btn inline-flex h-10 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium md:h-11 md:px-3"
+              className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border)",
                 color: "var(--text-2)",
               }}
             >
-              <Languages className="h-4 w-4" />
+              <Languages className="h-3.5 w-3.5" />
               <span className="mono">{locale === "zh-CN" ? "EN" : "中"}</span>
             </button>
             <button
@@ -338,7 +345,8 @@ export function AppShell({
               aria-label={
                 theme === "light" ? t("toolbar.switchToDark") : t("toolbar.switchToLight")
               }
-              className="pd-btn grid h-10 w-10 place-items-center rounded-md border md:h-11 md:w-11"
+              title={theme === "light" ? t("toolbar.switchToDark") : t("toolbar.switchToLight")}
+              className="pd-btn grid h-9 w-9 place-items-center rounded-md border"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border)",

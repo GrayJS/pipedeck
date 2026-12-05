@@ -243,6 +243,83 @@ export function OverviewBoard({ items, groups }: OverviewBoardProps) {
         </div>
       </header>
 
+      {/* 4-Column KPI Summary Strip */}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div
+          className="pd-card rounded-xl border px-4 py-3.5"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <dt
+            className="text-[11px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--text-3)" }}
+          >
+            {t("overview.kpiTotal")}
+          </dt>
+          <dd className="mono mt-1.5 text-2xl font-bold">{items.length}</dd>
+        </div>
+        <div
+          className="pd-card rounded-xl border px-4 py-3.5"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <dt
+            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--text-3)" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--run)" }} />
+            {t("overview.kpiRunning")}
+          </dt>
+          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--run-ink)" }}>
+            {items.filter((p) => p.status === "running").length}
+          </dd>
+        </div>
+        <div
+          className="pd-card rounded-xl border px-4 py-3.5"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <dt
+            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--text-3)" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--err)" }} />
+            {t("overview.kpiAttention")}
+          </dt>
+          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--err-ink)" }}>
+            {items.filter((p) => p.status === "failed" || p.status === "manual").length}
+          </dd>
+        </div>
+        <div
+          className="pd-card rounded-xl border px-4 py-3.5"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <dt
+            className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--text-3)" }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--ok)" }} />
+            {t("overview.kpiHealthy")}
+          </dt>
+          <dd className="mono mt-1.5 text-2xl font-bold" style={{ color: "var(--ok-ink)" }}>
+            {items.filter((p) => p.status === "success").length}
+          </dd>
+        </div>
+      </dl>
+
       {attention.length > 0 && (
         <section>
           <div
