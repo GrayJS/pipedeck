@@ -1,0 +1,44 @@
+{
+  "name": "pipedeck-mcp-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PipeDeck MCP App — Interactive GitLab CI/CD Dashboard & AI Troubleshooting for MCP Hosts (Antigravity & SEP-1865)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "pipedeck-mcp-app": "./dist/server/index.mjs"
+  },
+  "scripts": {
+    "build:ui": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/server/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "pnpm run build:ui && pnpm run build:server",
+    "dev:ui": "vite build --watch",
+    "start": "node dist/server/index.mjs",
+    "start:demo": "node dist/server/index.mjs --demo",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run",
+    "install:plugin": "pnpm run build && node plugin/install-plugin.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.1",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "lucide-react": "^1.81.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^4.0.0"
+  }
+}

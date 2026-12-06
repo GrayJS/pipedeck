@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pipedeck": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/dist/server/index.mjs"],
+      "env": {
+        "PIPEDECK_URL": "http://127.0.0.1:3000"
+      }
+    }
+  }
+}

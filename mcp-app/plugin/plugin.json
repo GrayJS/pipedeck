@@ -1,0 +1,5 @@
+{
+  "name": "pipedeck",
+  "description": "PipeDeck MCP App — Unified GitLab CI/CD monitoring, sanitized job logs with one-click AI root-cause diagnosis, metrics, notifications, and safe two-step pipeline operations.",
+  "version": "0.1.0"
+}
