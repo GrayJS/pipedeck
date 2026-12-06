@@ -4,6 +4,7 @@ node_modules/
 # Next.js & Demo build
 .next/
 out/
+dist/
 demo-dist/
 next-env.d.ts
 *.tsbuildinfo
