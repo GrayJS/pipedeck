@@ -65,29 +65,29 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f4f0;
-  --bg-subtle: #efece5;
+  --bg: #edf2f9;
+  --bg-subtle: #f4f7fc;
   --surface: #ffffff;
-  --surface-hover: #f8f6f2;
-  --surface-active: #fff1ee;
-  --border: #e4dfd5;
-  --border-strong: #d3cbbd;
-  --text: #1c1917;
-  --text-2: #57534e;
-  --text-3: #78716c;
+  --surface-hover: #f1f6ff;
+  --surface-active: #e4eeff;
+  --border: #d8e2f0;
+  --border-strong: #c2d0e4;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
 
-  --primary: #e24329;
-  --primary-hover: #c9371f;
-  --primary-soft: #fff1ee;
-  --primary-bd: #fbd1c8;
-  --primary-ink: #c9371f;
-  --nav-active-bg: linear-gradient(90deg, #fff1ee, rgba(255, 241, 238, 0.45));
-  --nav-active-ink: #c9371f;
-  --nav-active-bar: #e24329;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #e8f0fe;
+  --primary-bd: #b6cffb;
+  --primary-ink: #1d4ed8;
+  --nav-active-bg: linear-gradient(90deg, #e5efff, rgba(229, 239, 255, 0.45));
+  --nav-active-ink: #1d4ed8;
+  --nav-active-bar: #2563eb;
   --ambient-glow: radial-gradient(
-    960px 320px at 78% -120px,
-    rgba(226, 67, 41, 0.08),
-    transparent 70%
+    960px 320px at 50% -120px,
+    rgba(37, 99, 235, 0.09),
+    transparent 72%
   );
 
   --ok: #16a34a;
@@ -100,28 +100,28 @@
   --warn-bd: #fde68a;
   --warn-ink: #b45309;
 
-  --run: #4f46e5;
-  --run-soft: #eef2ff;
-  --run-bd: #c7d2fe;
-  --run-ink: #4338ca;
+  --run: #2563eb;
+  --run-soft: #e8f0fe;
+  --run-bd: #b6cffb;
+  --run-ink: #1d4ed8;
 
   --err: #dc2626;
   --err-soft: #fef2f2;
   --err-bd: #fecaca;
   --err-ink: #b91c1c;
 
-  --neutral-soft: #f2efe9;
-  --neutral-bd: #e1dbd0;
+  --neutral-soft: #e8eef7;
+  --neutral-bd: #d0dceb;
 
-  --shadow-card: 0 2px 10px rgba(28, 25, 23, 0.05);
-  --shadow-card-hover: 0 10px 24px -8px rgba(28, 25, 23, 0.11), 0 0 0 1px rgba(28, 25, 23, 0.06);
-  --topbar-bg: rgba(246, 244, 240, 0.86);
+  --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 10px 24px -8px rgba(37, 99, 235, 0.14), 0 0 0 1px rgba(37, 99, 235, 0.1);
+  --topbar-bg: rgba(255, 255, 255, 0.88);
   --control-bg: #ffffff;
-  --control-hover-bd: #b7afa1;
+  --control-hover-bd: #94a9c9;
   --terminal-bg: #070a0f;
   --terminal-bar: #0e131b;
   --terminal-bd: rgba(255, 255, 255, 0.09);
-  --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 body {
@@ -313,9 +313,174 @@ body {
   animation: pd-pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+.pd-nav-link {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
 .pd-nav-link:hover {
-  background: var(--surface-hover) !important;
+  background: var(--surface-hover);
   color: var(--text) !important;
+}
+.pd-nav-link:active {
+  transform: scale(0.985);
+}
+
+.pd-nav-label {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .pd-nav-label {
+  transform: translateX(2px);
+}
+
+.pd-nav-pill {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+/* Sidebar menu icon micro-animations */
+@keyframes pd-bell-ring {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(15deg);
+  }
+  40% {
+    transform: rotate(-13deg);
+  }
+  60% {
+    transform: rotate(9deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes pd-chart-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-2.5px) scale(1.08);
+  }
+}
+
+.pd-nav-icon {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease;
+  transform-origin: center;
+}
+
+.group:hover .pd-icon-grid {
+  transform: scale(1.14) rotate(6deg);
+}
+.group:hover .pd-icon-clock {
+  transform: rotate(-28deg) scale(1.08);
+}
+.group:hover .pd-icon-branch {
+  transform: translateY(-1.5px) rotate(-8deg) scale(1.1);
+}
+.group:hover .pd-icon-chart {
+  animation: pd-chart-bounce 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .pd-icon-play {
+  transform: translateX(2.5px) scale(1.12);
+}
+.group:hover .pd-icon-bell {
+  animation: pd-bell-ring 520ms ease-in-out;
+  transform-origin: top center;
+}
+.group:hover .pd-icon-settings {
+  transform: rotate(60deg) scale(1.08);
+}
+
+/* Global icon micro-animations for interactive buttons & links across all 7 pages */
+@keyframes pd-icon-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-10deg) scale(1.08);
+  }
+  65% {
+    transform: rotate(10deg) scale(1.08);
+  }
+}
+
+button svg.lucide,
+a svg.lucide {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+
+button:hover:not(:disabled) svg.lucide-refresh-cw:not(.animate-spin),
+a:hover svg.lucide-refresh-cw:not(.animate-spin) {
+  transform: rotate(135deg);
+}
+
+button:hover:not(:disabled) svg.lucide-plus,
+a:hover svg.lucide-plus {
+  transform: rotate(90deg) scale(1.12);
+}
+
+button:hover:not(:disabled) svg.lucide-external-link,
+a:hover svg.lucide-external-link {
+  transform: translate(1.5px, -1.5px) scale(1.08);
+}
+
+button:hover:not(:disabled) svg.lucide-bell,
+a:hover svg.lucide-bell {
+  animation: pd-bell-ring 520ms ease-in-out;
+  transform-origin: top center;
+}
+
+button:hover:not(:disabled) svg.lucide-rotate-ccw,
+a:hover svg.lucide-rotate-ccw {
+  transform: rotate(-45deg) scale(1.08);
+}
+
+button:hover:not(:disabled) svg.lucide-play,
+a:hover svg.lucide-play {
+  transform: translateX(2px) scale(1.12);
+}
+
+button:hover:not(:disabled) svg.lucide-star,
+a:hover svg.lucide-star {
+  transform: scale(1.22) rotate(14deg);
+}
+
+button:hover:not(:disabled) svg.lucide-trash-2,
+a:hover svg.lucide-trash-2 {
+  animation: pd-icon-wiggle 380ms ease-in-out;
+}
+
+button:hover:not(:disabled) svg.lucide-languages,
+a:hover svg.lucide-languages {
+  transform: scale(1.12) rotate(-6deg);
+}
+
+button:hover:not(:disabled) svg.lucide-check-check,
+a:hover svg.lucide-check-check {
+  transform: scale(1.14) translateY(-1px);
+}
+
+button:hover:not(:disabled) svg.lucide-eye,
+button:hover:not(:disabled) svg.lucide-eye-off,
+a:hover svg.lucide-eye,
+a:hover svg.lucide-eye-off {
+  transform: scale(1.14);
+}
+
+button:hover:not(:disabled) svg.lucide-x-circle,
+a:hover svg.lucide-x-circle {
+  transform: scale(1.12) rotate(12deg);
 }
 
 .pd-flow-line {

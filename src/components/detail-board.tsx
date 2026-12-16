@@ -176,117 +176,207 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
   const canCancel = ["running", "pending", "manual", "created"].includes(pipelineStatus);
   const canRetry = ["failed", "canceled", "manual"].includes(pipelineStatus);
 
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2 text-[12.5px]" style={{ color: "var(--text-3)" }}>
-        <Link href="/">{t("nav.overview")}</Link>
-        <span>/</span>
-        <Link href={`/history?projectId=${detail.projectId}`} className="mono hover:underline">
-          {detail.projectPath}
-        </Link>
-        <span>/</span>
-        <strong className="mono" style={{ color: "var(--text)" }}>
-          #{detail.pipelineId}
-        </strong>
-      </div>
+  function pipelineBadgeStyle(s: string) {
+    switch (s) {
+      case "success":
+        return { bg: "var(--ok-soft)", bd: "var(--ok-bd)", ink: "var(--ok-ink)", dot: "var(--ok)" };
+      case "running":
+        return {
+          bg: "var(--run-soft)",
+          bd: "var(--run-bd)",
+          ink: "var(--run-ink)",
+          dot: "var(--run)",
+        };
+      case "failed":
+        return {
+          bg: "var(--err-soft)",
+          bd: "var(--err-bd)",
+          ink: "var(--err-ink)",
+          dot: "var(--err)",
+        };
+      case "manual":
+        return {
+          bg: "var(--warn-soft)",
+          bd: "var(--warn-bd)",
+          ink: "var(--warn-ink)",
+          dot: "var(--warn)",
+        };
+      default:
+        return {
+          bg: "var(--neutral-soft)",
+          bd: "var(--neutral-bd)",
+          ink: "var(--text-2)",
+          dot: "var(--text-3)",
+        };
+    }
+  }
 
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="mono text-2xl font-bold tracking-tight">
+  const headerBadge = pipelineBadgeStyle(pipelineStatus);
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* Compact Combined Pipeline Header & Metadata Card */}
+      <section
+        className="rounded-xl border px-4 py-3"
+        style={{
+          background: "var(--surface)",
+          borderColor: "var(--border)",
+          boxShadow: "var(--shadow-card)",
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <div
+              className="flex items-center gap-1.5 text-[12px]"
+              style={{ color: "var(--text-3)" }}
+            >
+              <Link href="/" className="hover:underline">
+                {t("nav.overview")}
+              </Link>
+              <span>/</span>
+              <Link
+                href={`/history?projectId=${detail.projectId}`}
+                className="mono hover:underline"
+                style={{ color: "var(--primary-ink)" }}
+              >
+                {detail.projectPath}
+              </Link>
+              <span>/</span>
+            </div>
+            <h1 className="mono text-[17px] font-bold tracking-tight">
               {t("detail.title")} #{detail.pipelineId}
             </h1>
             <span
-              className="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-[12px] font-medium"
-              style={
-                pipelineStatus === "running"
-                  ? {
-                      background: "var(--run-soft)",
-                      borderColor: "var(--run-bd)",
-                      color: "var(--run-ink)",
-                    }
-                  : pipelineStatus === "canceled"
-                    ? {
-                        background: "var(--neutral-soft)",
-                        borderColor: "var(--neutral-bd)",
-                        color: "var(--text-2)",
-                      }
-                    : {
-                        background: "var(--warn-soft)",
-                        borderColor: "var(--warn-bd)",
-                        color: "var(--warn-ink)",
-                      }
-              }
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium"
+              style={{
+                background: headerBadge.bg,
+                borderColor: headerBadge.bd,
+                color: headerBadge.ink,
+              }}
             >
-              {pipelineStatus === "running" && (
-                <span className="pd-ping-dot" style={{ color: "var(--run)" }} />
+              {pipelineStatus === "running" ? (
+                <span className="pd-ping-dot" style={{ color: headerBadge.dot }} />
+              ) : (
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ background: headerBadge.dot }}
+                />
               )}
               {t(`status.${pipelineStatus}`)}
             </span>
           </div>
-          <p className="mt-1 text-[13px]" style={{ color: "var(--text-2)" }}>
-            {detail.commitTitle || detail.sha}
-          </p>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <a
+              href={detail.pipelineUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pd-btn inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium"
+              style={{ background: "var(--bg-subtle)", borderColor: "var(--border-strong)" }}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {t("detail.openInGitLab")}
+            </a>
+            <button
+              type="button"
+              onClick={() => router.refresh()}
+              className="pd-btn inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium"
+              style={{ background: "var(--bg-subtle)", borderColor: "var(--border-strong)" }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {t("detail.refresh")}
+            </button>
+            <button
+              type="button"
+              disabled={!canRetry || actionBusy}
+              onClick={() => requestInlineAction("retry", t("detail.retry"))}
+              className="pd-btn inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium disabled:opacity-45"
+              style={{ background: "var(--bg-subtle)", borderColor: "var(--border-strong)" }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t("detail.retry")}
+            </button>
+            <button
+              type="button"
+              disabled={!canCancel || actionBusy}
+              onClick={() => requestInlineAction("cancel", t("detail.cancel"))}
+              className="pd-btn inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium disabled:opacity-45"
+              style={{
+                background: "var(--bg-subtle)",
+                borderColor: canCancel ? "var(--err-bd)" : "var(--border-strong)",
+                color: canCancel ? "var(--err-ink)" : "var(--text)",
+              }}
+            >
+              <XCircle className="h-3.5 w-3.5" />
+              {t("detail.cancel")}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={detail.pipelineUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium"
-            style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            {t("detail.openInGitLab")}
-          </a>
-          <button
-            type="button"
-            onClick={() => router.refresh()}
-            className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium"
-            style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            {t("detail.refresh")}
-          </button>
-          <button
-            type="button"
-            disabled={!canRetry || actionBusy}
-            onClick={() => requestInlineAction("retry", t("detail.retry"))}
-            className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium disabled:opacity-45"
-            style={{ background: "var(--surface)", borderColor: "var(--border-strong)" }}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t("detail.retry")}
-          </button>
-          <button
-            type="button"
-            disabled={!canCancel || actionBusy}
-            onClick={() => requestInlineAction("cancel", t("detail.cancel"))}
-            className="pd-btn inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium disabled:opacity-45"
-            style={{
-              background: "var(--surface)",
-              borderColor: canCancel ? "var(--err-bd)" : "var(--border-strong)",
-              color: canCancel ? "var(--err-ink)" : "var(--text)",
-            }}
-          >
-            <XCircle className="h-3.5 w-3.5" />
-            {t("detail.cancel")}
-          </button>
+        {/* Inline Metadata Strip */}
+        <div
+          className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2 text-[12px]"
+          style={{ borderColor: "var(--border)", color: "var(--text-2)" }}
+        >
+          {detail.commitTitle && (
+            <span className="max-w-md truncate font-medium" style={{ color: "var(--text)" }}>
+              {detail.commitTitle}
+            </span>
+          )}
+          <span className="mono inline-flex items-center gap-1.5">
+            <span style={{ color: "var(--text-3)" }}>{t("detail.metaBranch")}:</span>
+            <strong style={{ color: "var(--text)" }}>{detail.ref}</strong>
+            {detail.refProtected && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded border px-1 py-0 font-sans text-[10.5px]"
+                style={{
+                  background: "var(--warn-soft)",
+                  borderColor: "var(--warn-bd)",
+                  color: "var(--warn-ink)",
+                }}
+              >
+                <Lock className="h-2.5 w-2.5" />
+                {t("detail.metaProtected")}
+              </span>
+            )}
+          </span>
+          <span className="mono inline-flex items-center gap-1">
+            <span style={{ color: "var(--text-3)" }}>SHA:</span>
+            <a
+              href={detail.commitUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium hover:underline"
+              style={{ color: "var(--primary-ink)" }}
+            >
+              {detail.sha.slice(0, 7)}
+              <ExternalLink className="h-2.5 w-2.5" />
+            </a>
+          </span>
+          <span className="mono">
+            <span style={{ color: "var(--text-3)" }}>{t("detail.metaCreated")}: </span>
+            {formatDateTime(detail.createdAt)}
+          </span>
+          <span className="mono">
+            <span style={{ color: "var(--text-3)" }}>{t("detail.metaDuration")}: </span>
+            <strong style={{ color: "var(--text)" }}>
+              {formatDuration(detail.durationSeconds)}
+            </strong>
+          </span>
         </div>
-      </header>
+      </section>
 
       {/* Inline Action Confirmation Banner */}
       {pendingPreview && (
         <div
-          className="pd-enter flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+          className="pd-enter flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5"
           style={{
             background: "var(--warn-soft)",
             borderColor: "var(--warn-bd)",
             color: "var(--warn-ink)",
           }}
         >
-          <div className="text-[13px]">
+          <div className="text-[12.5px]">
             <strong>{t("detail.confirmInlineTitle")}：</strong>
             <span className="mono font-semibold">
               {pendingPreview.label}
@@ -300,7 +390,7 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
             <button
               type="button"
               onClick={() => setPendingPreview(null)}
-              className="pd-btn h-8 rounded-md border px-3 text-[12.5px] font-medium"
+              className="pd-btn h-7 rounded-md border px-2.5 text-[12px] font-medium"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border-strong)",
@@ -313,7 +403,7 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
               type="button"
               disabled={actionBusy}
               onClick={confirmInlineAction}
-              className="pd-btn h-8 rounded-md px-3.5 text-[12.5px] font-medium text-white disabled:opacity-50"
+              className="pd-btn h-7 rounded-md px-3 text-[12px] font-medium text-white disabled:opacity-50"
               style={{ background: "var(--primary)" }}
             >
               {t("detail.confirmInlineSubmit")}
@@ -324,7 +414,7 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
 
       {actionFeedback && (
         <div
-          className="pd-enter flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-[13px]"
+          className="pd-enter flex items-center justify-between gap-2 rounded-lg border px-4 py-2 text-[12.5px]"
           style={{
             background: actionFeedback.ok ? "var(--ok-soft)" : "var(--err-soft)",
             borderColor: actionFeedback.ok ? "var(--ok-bd)" : "var(--err-bd)",
@@ -345,296 +435,230 @@ export function DetailBoard({ detail }: { detail: PipelineDetailView }) {
         </div>
       )}
 
-      <dl
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border lg:grid-cols-5"
-        style={{ background: "var(--border)", borderColor: "var(--border)" }}
-      >
-        <div className="min-w-0 overflow-hidden p-3.5" style={{ background: "var(--surface)" }}>
-          <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.metaProject")}
-          </dt>
-          <dd className="mono mt-1 text-[13px] font-semibold">
-            <a
-              href={detail.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={detail.projectPath}
-              className="inline-flex max-w-full items-center gap-1 hover:underline"
-              style={{ color: "var(--primary-ink)" }}
-            >
-              <span className="truncate">{detail.projectPath}</span>
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </a>
-          </dd>
-        </div>
-        <div className="min-w-0 overflow-hidden p-3.5" style={{ background: "var(--surface)" }}>
-          <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.metaBranch")}
-          </dt>
-          <dd className="mono mt-1 flex items-center gap-1.5 text-[13px] font-semibold">
-            <span className="truncate" title={detail.ref}>
-              {detail.ref}
-            </span>
-            {detail.refProtected && (
-              <span
-                className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-sans text-[11px] whitespace-nowrap"
-                style={{
-                  background: "var(--warn-soft)",
-                  borderColor: "var(--warn-bd)",
-                  color: "var(--warn-ink)",
-                }}
-              >
-                <Lock className="h-2.5 w-2.5" />
-                {t("detail.metaProtected")}
-              </span>
-            )}
-          </dd>
-        </div>
-        <div className="p-3.5" style={{ background: "var(--surface)" }}>
-          <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.metaSha")}
-          </dt>
-          <dd className="mono mt-1 text-[13px] font-semibold">
-            <a
-              href={detail.commitUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-              style={{ color: "var(--primary-ink)" }}
-            >
-              <span>{detail.sha.slice(0, 7)}</span>
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </a>
-          </dd>
-        </div>
-        <div className="p-3.5" style={{ background: "var(--surface)" }}>
-          <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.metaCreated")}
-          </dt>
-          <dd className="mono mt-1 text-[13px] font-semibold">
-            {formatDateTime(detail.createdAt)}
-          </dd>
-        </div>
-        <div className="p-3.5" style={{ background: "var(--surface)" }}>
-          <dt className="text-[11.5px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.metaDuration")}
-          </dt>
-          <dd className="mono mt-1 text-[13px] font-semibold">
-            {formatDuration(detail.durationSeconds)}
-          </dd>
-        </div>
-      </dl>
-
-      {/* Stage DAG Board */}
-      <section
-        className="overflow-hidden rounded-xl border"
-        style={{
-          background: "var(--surface)",
-          borderColor: "var(--border)",
-          boxShadow: "var(--shadow-card)",
-        }}
-      >
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"
-          style={{ borderColor: "var(--border)" }}
+      {/* Split Master-Detail Workspace: Left Stage/Job Tree + Right Full-Height Log Terminal */}
+      <div className="grid grid-cols-1 gap-3.5 lg:h-[calc(100vh-210px)] lg:min-h-[520px] lg:grid-cols-[300px_minmax(0,1fr)]">
+        {/* Left: Compact Stage & Job Selector */}
+        <aside
+          className="flex min-h-0 flex-col overflow-hidden rounded-xl border"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            boxShadow: "var(--shadow-card)",
+          }}
         >
-          <h2 className="text-[15px] font-semibold">{t("detail.stagesTitle")}</h2>
-          <span className="text-[12px]" style={{ color: "var(--text-3)" }}>
-            {t("detail.stagesHint")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-3">
-          {stages.map((stage, stageIdx) => (
-            <div key={stage.name} className="relative flex flex-col gap-3">
-              <div
-                className="mono flex items-center justify-between border-b pb-2 text-[12px] font-bold uppercase"
-                style={{ borderColor: "var(--border)", color: "var(--text-2)" }}
-              >
-                <span>
-                  0{stageIdx + 1} · {stage.name}
-                </span>
-                <span>{stage.jobs.length} jobs</span>
-              </div>
-
-              {stage.jobs.map((job) => {
-                const isSelected = selectedJob?.jobId === job.jobId;
-                const isDenied = Boolean(job.denialReason);
-                return (
-                  <article
-                    key={job.jobId}
-                    onClick={() => setSelectedJob(job)}
-                    className="pd-card flex cursor-pointer flex-col gap-2.5 rounded-lg border p-3.5"
-                    style={{
-                      background: isDenied ? "var(--err-soft)" : "var(--bg-subtle)",
-                      borderColor: isSelected
-                        ? "var(--primary)"
-                        : isDenied
-                          ? "var(--err-bd)"
-                          : "var(--border)",
-                      boxShadow: isSelected ? "0 0 0 1px var(--primary-bd)" : undefined,
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="mono text-[13px]">{job.name}</strong>
-                      <span
-                        className="inline-flex items-center gap-1.5 text-[11.5px] font-medium"
-                        style={{
-                          color:
-                            job.status === "running"
-                              ? "var(--run-ink)"
-                              : job.status === "success"
-                                ? "var(--ok-ink)"
-                                : job.status === "failed"
-                                  ? "var(--err-ink)"
-                                  : job.status === "manual"
-                                    ? "var(--warn-ink)"
-                                    : "var(--text-2)",
-                        }}
-                      >
-                        {job.status === "running" ? (
-                          <span className="pd-ping-dot" style={{ color: "var(--run)" }} />
-                        ) : (
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{
-                              background:
-                                job.status === "success"
-                                  ? "var(--ok)"
-                                  : job.status === "failed"
-                                    ? "var(--err)"
-                                    : job.status === "manual"
-                                      ? "var(--warn)"
-                                      : "var(--text-3)",
-                            }}
-                          />
-                        )}
-                        {t(`status.${job.status}`)}
-                      </span>
-                    </div>
-                    <div className="mono text-[12px]" style={{ color: "var(--text-3)" }}>
-                      {job.environmentName
-                        ? `${t("detail.targetEnv")}: ${job.environmentName}`
-                        : formatDuration(job.durationSeconds)}
-                    </div>
-                    {job.denialReason && (
-                      <div
-                        className="rounded border px-2.5 py-1.5 text-[12px]"
-                        style={{
-                          background: "var(--surface)",
-                          borderColor: "var(--err-bd)",
-                          color: "var(--err-ink)",
-                        }}
-                      >
-                        {job.denialReason}
-                      </div>
-                    )}
-                    {job.status === "manual" ? (
-                      <button
-                        type="button"
-                        disabled={!job.canPlay || actionBusy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          requestInlineAction("play", t("detail.playManual"), job);
-                        }}
-                        className="pd-btn inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-medium text-white disabled:opacity-40"
-                        style={{
-                          background: job.canPlay ? "var(--primary)" : "var(--border-strong)",
-                        }}
-                      >
-                        <Play className="h-3 w-3" />
-                        {t("detail.playManual")}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="pd-btn inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border text-[12px] font-medium"
-                        style={{
-                          background: "var(--surface)",
-                          borderColor: "var(--border-strong)",
-                        }}
-                      >
-                        <Terminal className="h-3 w-3" />
-                        {t("detail.viewLog")}
-                      </button>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Inline Sanitized Job Trace Console — Permanently Obsidian Dark in Both Modes */}
-      <section
-        className="overflow-hidden rounded-xl border"
-        style={{
-          background: "var(--terminal-bg)",
-          borderColor: "var(--border-strong)",
-          color: "#d4e1ee",
-          boxShadow: "var(--shadow-card)",
-        }}
-      >
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-[12px]"
-          style={{ background: "var(--terminal-bar)", borderColor: "var(--terminal-bd)" }}
-        >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <strong className="mono text-white">
-                {selectedJob ? `${selectedJob.name} · Job Trace` : "Job Trace"}
-              </strong>
+          <div
+            className="flex shrink-0 items-center justify-between border-b px-3.5 py-2.5"
+            style={{ background: "var(--bg-subtle)", borderColor: "var(--border)" }}
+          >
+            <h2 className="text-[13px] font-semibold">{t("detail.stagesTitle")}</h2>
+            <span className="mono text-[11px]" style={{ color: "var(--text-3)" }}>
+              {stages.reduce((acc, s) => acc + s.jobs.length, 0)} jobs
             </span>
-            <span
-              className="mono rounded-full border px-2 py-0.5 text-[10.5px]"
-              style={{
-                background: "rgba(245, 158, 11, 0.12)",
-                borderColor: "rgba(245, 158, 11, 0.3)",
-                color: "#fcd34d",
-              }}
-            >
-              ANSI Stripped · [MASKED]
-            </span>
-            <span style={{ color: "#94a3b8" }}>{t("detail.logSubtitle")}</span>
           </div>
-          <input
-            type="search"
-            value={logFilter}
-            onChange={(e) => setLogFilter(e.target.value)}
-            placeholder={t("detail.logSearchPlaceholder")}
-            className="h-7 w-48 rounded border px-2.5 text-[12px] text-white outline-none focus:border-blue-500"
-            style={{ background: "var(--terminal-bg)", borderColor: "rgba(255,255,255,0.16)" }}
-          />
-        </div>
-        <pre className="mono m-0 max-h-96 overflow-auto p-4 text-[12px] leading-relaxed">
-          {traceLoading
-            ? t("detail.logLoading")
-            : filteredLines.map((line, i) => (
-                <div key={i} className="flex gap-3 hover:bg-white/[0.03]">
-                  <span
-                    className="w-8 shrink-0 text-right select-none"
-                    style={{ color: "#475569" }}
+
+          <div className="flex-1 overflow-y-auto p-2.5">
+            <div className="flex flex-col gap-3.5">
+              {stages.map((stage, stageIdx) => (
+                <div key={stage.name} className="flex flex-col gap-1">
+                  <div
+                    className="mono flex items-center justify-between px-2 py-1 text-[10.5px] font-bold tracking-wider uppercase"
+                    style={{ color: "var(--text-3)" }}
                   >
-                    {String(i + 1).padStart(3, "0")}
-                  </span>
-                  <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
-                    {line.split("[MASKED]").map((part, pIdx, arr) => (
-                      <span key={pIdx}>
-                        {part}
-                        {pIdx < arr.length - 1 && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
-                            [MASKED]
+                    <span>
+                      0{stageIdx + 1} · {stage.name}
+                    </span>
+                    <span>{stage.jobs.length}</span>
+                  </div>
+
+                  {stage.jobs.map((job) => {
+                    const isSelected = selectedJob?.jobId === job.jobId;
+                    const isDenied = Boolean(job.denialReason);
+                    const js = pipelineBadgeStyle(job.status);
+                    return (
+                      <div
+                        key={job.jobId}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedJob(job)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedJob(job);
+                          }
+                        }}
+                        className="group flex cursor-pointer flex-col gap-1.5 rounded-lg border px-2.5 py-2 transition-colors"
+                        style={{
+                          background: isSelected
+                            ? "var(--primary-soft)"
+                            : isDenied
+                              ? "var(--err-soft)"
+                              : "transparent",
+                          borderColor: isSelected
+                            ? "var(--primary-bd)"
+                            : isDenied
+                              ? "var(--err-bd)"
+                              : "transparent",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-2">
+                            {job.status === "running" ? (
+                              <span className="pd-ping-dot" style={{ color: js.dot }} />
+                            ) : (
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ background: js.dot }}
+                              />
+                            )}
+                            <span
+                              className="mono truncate text-[12.5px] font-semibold"
+                              style={{
+                                color: isSelected ? "var(--primary-ink)" : "var(--text)",
+                              }}
+                              title={job.name}
+                            >
+                              {job.name}
+                            </span>
                           </span>
+                          <span
+                            className="mono shrink-0 text-[11px]"
+                            style={{ color: "var(--text-3)" }}
+                          >
+                            {job.status === "manual"
+                              ? t(`status.${job.status}`)
+                              : formatDuration(job.durationSeconds)}
+                          </span>
+                        </div>
+
+                        {job.environmentName && (
+                          <div className="mono pl-4 text-[11px]" style={{ color: "var(--text-3)" }}>
+                            {t("detail.targetEnv")}: {job.environmentName}
+                          </div>
                         )}
-                      </span>
-                    ))}
-                  </span>
+
+                        {job.denialReason && (
+                          <div
+                            className="ml-4 rounded border px-2 py-1 text-[11px]"
+                            style={{
+                              background: "var(--surface)",
+                              borderColor: "var(--err-bd)",
+                              color: "var(--err-ink)",
+                            }}
+                          >
+                            {job.denialReason}
+                          </div>
+                        )}
+
+                        {job.status === "manual" && (
+                          <div className="pl-4 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={!job.canPlay || actionBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                requestInlineAction("play", t("detail.playManual"), job);
+                              }}
+                              className="pd-btn inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11.5px] font-medium text-white disabled:opacity-40"
+                              style={{
+                                background: job.canPlay ? "var(--primary)" : "var(--border-strong)",
+                              }}
+                            >
+                              <Play className="h-3 w-3" />
+                              {t("detail.playManual")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
-        </pre>
-      </section>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right: Full-Height Sanitized Job Trace Terminal */}
+        <section
+          className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border lg:min-h-0"
+          style={{
+            background: "var(--terminal-bg)",
+            borderColor: "var(--border-strong)",
+            color: "#d4e1ee",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <div
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-[12px]"
+            style={{ background: "var(--terminal-bar)", borderColor: "var(--terminal-bd)" }}
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5">
+                <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+                <strong className="mono text-white">
+                  {selectedJob ? selectedJob.name : "Job Trace"}
+                </strong>
+              </span>
+              {selectedJob && (
+                <span
+                  className="mono rounded-full border px-2 py-0.5 text-[10.5px]"
+                  style={{
+                    background: "rgba(255, 255, 255, 0.06)",
+                    borderColor: "rgba(255, 255, 255, 0.14)",
+                    color: "#cbd5e1",
+                  }}
+                >
+                  {t(`status.${selectedJob.status}`)} ·{" "}
+                  {formatDuration(selectedJob.durationSeconds)}
+                </span>
+              )}
+              <span
+                className="mono rounded-full border px-2 py-0.5 text-[10.5px]"
+                style={{
+                  background: "rgba(245, 158, 11, 0.12)",
+                  borderColor: "rgba(245, 158, 11, 0.3)",
+                  color: "#fcd34d",
+                }}
+              >
+                ANSI Stripped · [MASKED]
+              </span>
+            </div>
+            <input
+              type="search"
+              value={logFilter}
+              onChange={(e) => setLogFilter(e.target.value)}
+              placeholder={t("detail.logSearchPlaceholder")}
+              className="h-7 w-48 rounded border px-2.5 text-[12px] text-white outline-none focus:border-blue-500"
+              style={{ background: "var(--terminal-bg)", borderColor: "rgba(255,255,255,0.16)" }}
+            />
+          </div>
+          <pre className="mono m-0 flex-1 overflow-auto p-4 text-[12px] leading-relaxed">
+            {traceLoading
+              ? t("detail.logLoading")
+              : filteredLines.map((line, i) => (
+                  <div key={i} className="flex gap-3 hover:bg-white/[0.03]">
+                    <span
+                      className="w-8 shrink-0 text-right select-none"
+                      style={{ color: "#475569" }}
+                    >
+                      {String(i + 1).padStart(3, "0")}
+                    </span>
+                    <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
+                      {line.split("[MASKED]").map((part, pIdx, arr) => (
+                        <span key={pIdx}>
+                          {part}
+                          {pIdx < arr.length - 1 && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                              [MASKED]
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+          </pre>
+        </section>
+      </div>
     </div>
   );
 }

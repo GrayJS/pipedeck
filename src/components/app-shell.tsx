@@ -70,16 +70,21 @@ export function AppShell({
   }
 
   const monitoringNav = [
-    { href: "/", label: t("nav.overview"), icon: LayoutGrid },
-    { href: "/history", label: t("nav.history"), icon: Clock },
-    { href: "/detail", label: t("nav.detail"), icon: GitBranch },
-    { href: "/metrics", label: t("nav.metrics"), icon: BarChart3 },
+    { href: "/", label: t("nav.overview"), icon: LayoutGrid, iconAnim: "pd-icon-grid" },
+    { href: "/history", label: t("nav.history"), icon: Clock, iconAnim: "pd-icon-clock" },
+    { href: "/detail", label: t("nav.detail"), icon: GitBranch, iconAnim: "pd-icon-branch" },
+    { href: "/metrics", label: t("nav.metrics"), icon: BarChart3, iconAnim: "pd-icon-chart" },
   ];
 
   const systemNav = [
-    { href: "/operations", label: t("nav.operations"), icon: Play },
-    { href: "/notifications", label: t("nav.notifications"), icon: Bell },
-    { href: "/monitoring", label: t("nav.monitoring"), icon: Settings },
+    { href: "/operations", label: t("nav.operations"), icon: Play, iconAnim: "pd-icon-play" },
+    { href: "/notifications", label: t("nav.notifications"), icon: Bell, iconAnim: "pd-icon-bell" },
+    {
+      href: "/monitoring",
+      label: t("nav.monitoring"),
+      icon: Settings,
+      iconAnim: "pd-icon-settings",
+    },
   ];
 
   const allNav = [
@@ -127,60 +132,59 @@ export function AppShell({
           </div>
         </div>
 
-        <nav className="flex flex-col gap-1" aria-label="Main navigation">
-          <div
-            className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            {t("nav.monitoringGroup")}
-          </div>
-          {monitoringNav.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
+        <nav className="flex flex-col" aria-label="Main navigation">
+          {(
+            [
+              { key: "monitoring", title: t("nav.monitoringGroup"), items: monitoringNav },
+              { key: "system", title: t("nav.systemGroup"), items: systemNav },
+            ] as const
+          ).map((section, sectionIdx) => {
+            const activeIndex = section.items.findIndex((item) => item.href === pathname);
+            const hasActive = activeIndex >= 0;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={`flex min-h-[36px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors ${active ? "" : "pd-nav-link"}`}
-                style={{
-                  background: active ? "var(--nav-active-bg)" : "transparent",
-                  borderLeftColor: active ? "var(--nav-active-bar)" : "transparent",
-                  color: active ? "var(--nav-active-ink)" : "var(--text-2)",
-                  fontWeight: active ? 600 : 400,
-                }}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-
-          <div
-            className="mt-2 px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--text-3)" }}
-          >
-            {t("nav.systemGroup")}
-          </div>
-          {systemNav.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={`flex min-h-[36px] items-center gap-2.5 rounded-md border-l-2 px-2.5 text-[13px] transition-colors ${active ? "" : "pd-nav-link"}`}
-                style={{
-                  background: active ? "var(--nav-active-bg)" : "transparent",
-                  borderLeftColor: active ? "var(--nav-active-bar)" : "transparent",
-                  color: active ? "var(--nav-active-ink)" : "var(--text-2)",
-                  fontWeight: active ? 600 : 400,
-                }}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
+              <div key={section.key} className={sectionIdx > 0 ? "mt-3" : ""}>
+                <div
+                  className="px-2.5 pt-2 pb-1.5 text-[11px] font-semibold tracking-wider uppercase"
+                  style={{ color: "var(--text-3)" }}
+                >
+                  {section.title}
+                </div>
+                <div className="relative flex flex-col">
+                  {/* Group-scoped sliding active highlight (slides within group, fades across groups) */}
+                  <div
+                    aria-hidden="true"
+                    className="pd-nav-pill pointer-events-none absolute inset-x-0 top-0 h-[40px] rounded-lg border-l-[3px]"
+                    style={{
+                      background: "var(--nav-active-bg)",
+                      borderLeftColor: "var(--nav-active-bar)",
+                      opacity: hasActive ? 1 : 0,
+                      transform: `translateY(${Math.max(0, activeIndex) * 40}px) scale(${hasActive ? 1 : 0.97})`,
+                    }}
+                  />
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={onNavigate}
+                        className={`group relative z-10 flex h-[40px] items-center gap-2.5 rounded-lg px-3 text-[13px] ${active ? "transition-transform active:scale-[0.985]" : "pd-nav-link"}`}
+                        style={{
+                          color: active ? "var(--nav-active-ink)" : "var(--text-2)",
+                          fontWeight: active ? 600 : 400,
+                        }}
+                      >
+                        <Icon
+                          className={`pd-nav-icon ${item.iconAnim} h-4 w-4 shrink-0`}
+                          style={{ color: active ? "var(--primary)" : undefined }}
+                        />
+                        <span className="pd-nav-label truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
